@@ -1,0 +1,189 @@
+/* 本文件由原 game.html 按编号分区机械拆出，加载顺序见 index.html；共享全局作用域，勿单独改名变量。 */
+/**
+ * ================ 8. 回合流程（同时移动 + 规划开火） ================
+ */
+const wait=ms=>new Promise(r=>setTimeout(r,reduce?Math.min(ms,40):ms));
+function checkHQWin(){
+ if(hqIdx<0||over)return false;
+ const u=units.find(u=>u.hp>0&&!u.side&&u.at===hqIdx);
+ if(!u)return false;
+ const wnd=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='负伤').length;
+ const kia=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='阵亡').length;
+ over='win';phase='plan';busy=false;
+ msg=`占领总部！${u.name} 已抵达总部格，本场进攻获胜（共 ${turn} 回合，损失 ${wnd+kia} 辆：车长负伤 ${wnd}，阵亡 ${kia}）。`;
+ return true;
+}
+async function execute(){
+ if(busy||over||phase!=='plan')return;
+ if(!alive(0).length||!alive(1).length){msg='当前地图缺少我方或敌方单位，请先在“地图编辑器”中添加。';return ui()}
+ const my=gen;busy=true;pending=hover=null;wpMode=false;setWpBtn();blockWarnings=[];blockedUnits=new Map();clearCaches();
+ aiSide(alive(1));
+ const movers=[],turners=[];
+ for(const u of units){
+  u.fired=false;u.mode=u.hp>0&&u.order?u.order.mode:'stop';u.bump=false;u.draw=null;u.drawFace=null;
+  if(u.hp>0&&u.order?.path&&u.order.path.length>1)movers.push({u,path:u.order.path,i:1,pos:u.at,keys:[{t:0,at:u.at,face:u.face}],done:false,bump:false});
+  else if(u.hp>0&&u.order?.mode==='turn')turners.push({u,from:u.face*Math.PI/4,to:u.order.face*Math.PI/4});
+ }
+ const occ=new Map(units.map(u=>[u.at,u]));
+ resolveMoves(movers,occ);
+ for(const m of movers){if(m.bump){m.u.bump=true;m.u.bumpT=m.bumpT}}
+ msg='双方同时移动…';ui();
+ const dur=reduce?100:2200,t0=performance.now();let lastVis=0;
+ while(my===gen){
+  const k=Math.min(1,(performance.now()-t0)/dur);
+  for(const m of movers){
+   let a=m.keys[0],b=null;for(const q of m.keys){if(q.t<=k)a=q;else{b=q;break}}
+   m.u.at=a.at;
+   if(b){
+    const span=Math.max(1e-6,b.t-a.t),f=Math.max(0,Math.min(1,(k-a.t)/span)),p=POS[a.at],q=POS[b.at];
+    m.u.draw=[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f];
+    m.u.drawFace=m.u.mode==='rev'?Math.atan2(p[1]-q[1],p[0]-q[0]):Math.atan2(q[1]-p[1],q[0]-p[0]);
+    m.u.face=b.face;
+   }else{m.u.draw=null;m.u.drawFace=null;m.u.face=a.face}
+  }
+  for(const tr of turners){
+   let df=tr.to-tr.from;while(df>Math.PI)df-=2*Math.PI;while(df<-Math.PI)df+=2*Math.PI;
+   tr.u.drawFace=tr.from+df*Math.min(1,k*2.5);
+  }
+  if(performance.now()-lastVis>150){refresh();lastVis=performance.now()}
+  if(k>=1)break;await wait(16);
+ }
+ if(my!==gen)return;
+ for(const m of movers){const e=m.keys.at(-1);m.u.at=e.at;m.u.face=e.face;m.u.draw=null;m.u.drawFace=null;if(m.u.bump)fx.push({k:'txt',at:e.at,v:'受阻',c:'#fff3c4',t0:performance.now(),d:1200,u:m.u})}
+ for(const tr of turners)tr.u.drawFace=null;
+ for(const u of units){
+  if(u.order?.mode==='turn')u.face=u.order.face;
+  u.order=null;u.planned=false;u.draw=null;u.drawFace=null;
+  if(u.bump)u.goals=[];
+  else if(u.goals?.length){while(u.goals.length&&dist(u.at,u.goals[0])<=.5)u.goals.shift()}
+ }
+ refresh();if(checkHQWin()){ui();return}busy=false;beginFirePlan();
+}
+/* ---- 开火规划阶段：敌方自动分配最优目标，玩家逐车点选分配（未分配=不开火），点“开始开火”后统一执行 ---- */
+function beginFirePlan(){
+ phase='fire';fireRunning=false;firePlan=new Map();
+ boxMode=false;$('box').classList.remove('on');$('box').setAttribute('aria-pressed','false');
+ for(const u of alive(1)){const b=bestTarget(u);if(b)firePlan.set(u,b.t)}
+ if(!firePlan.size&&!alive(0).some(u=>targetsOf(u).length)){endFire();msg+='（双方均无可开火目标，已自动跳过开火阶段。）';ui();return}
+ const first=alive(0).find(u=>targetsOf(u).length);
+ shooter=first||null;sel=new Set(first?[first]:[]);pending=null;busy=false;clearCaches();
+ msg=first?`开火规划（第 ${turn} 回合）：点我方车辆选射手，点红圈敌车分配目标；再点同一目标取消，未分配的车本回合不开火。全部定好后点“开始开火”。`:'本回合我方没有可射击的目标（无视线或快速移动中）。点“开始开火”跳过我方射击。';
+ ui();
+}
+/* 执行次序：按射手反应 ag 从高到低；同 ag 组内两方交替，每方内部随机抽取，起始方随机 */
+function fireOrder(list){
+ const groups=new Map();
+ for(const o of list){const k=o.a.ag??50;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o)}
+ const shuffle=arr=>{for(let i=arr.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[arr[i],arr[j]]=[arr[j],arr[i]]}return arr};
+ const out=[];
+ for(const ag of [...groups.keys()].sort((x,y)=>y-x)){
+  const g=groups.get(ag),p=shuffle(g.filter(o=>!o.a.side)),e=shuffle(g.filter(o=>o.a.side));
+  let side=Math.random()<.5?0:1;
+  while(p.length||e.length){
+   if(side===0){if(p.length)out.push(p.pop());side=1}
+   else{if(e.length)out.push(e.pop());side=0}
+  }
+ }
+ return out;
+}
+async function startFireExec(){
+ if(fireRunning||busy||over||phase!=='fire')return;
+ const orders=[...firePlan].map(([a,t])=>({a,t})).filter(o=>o.a.hp>0&&o.t.hp>0);
+ const seq=fireOrder(orders),my=gen;
+ fireRunning=true;busy=true;sel=new Set();shooter=null;pending=null;clearCaches();
+ msg=`开火开始！${seq.length} 辆车按反应顺序依次射击…`;ui();
+ for(const o of seq){
+  if(my!==gen)return;
+  if(over)break;
+  if(o.a.hp<=0||o.t.hp<=0)continue;
+  shooter=o.a;pending=o.t;focus(o.a.at);ui();
+  await wait(300);if(my!==gen)return;
+  await fire(o.a,o.t);
+  pending=null;
+  if(over)break;
+  await wait(200);
+ }
+ shooter=null;pending=null;fireRunning=false;busy=false;
+ if(my!==gen)return;
+ if(over){ui();return}
+ endFire();
+}
+async function fire(a,t){
+ const my=gen,s=shot(a,t);a.fired=true;lastSide=a.side;if(!s)return;
+ const from=POS[a.at],to=POS[t.at];
+ focus(t.at);await wait(120);
+ bubbleSay(a,pickSay(SAY.shoot)); // 射击方气泡
+ playSfx(TANKS[a.type].sfx); // 三种炮声按车型 sfx: 0轻炮/1中炮/2重炮
+ const hit=Math.random()*100<s.hit;
+ fx.push({k:'tr',a:from,b:hit?to:[to[0]+.6,to[1]-.4],t0:performance.now(),d:200});await wait(200);
+ if(my!==gen)return;
+ let v='未命中',c='#eee',detail='未命中';
+ if(hit){
+  let r=Math.random(),pt=s.parts[s.parts.length-1];
+  for(const p of s.parts){if(r<=p.prob){pt=p;break}r-=p.prob}
+  if(pt.bunker){
+   bubbleSay(t,pickSay(SAY.bunker));v='阵地阻挡';c='#cfe4ff';detail='命中阵地掩体，未击穿';
+   fx.push({k:'boom',at:t.at,t0:performance.now(),d:250,r:.32});
+  }else{
+   const rolled=s.nomPen*(.7+Math.random()*.6);
+   if(rolled<pt.def){
+    bubbleSay(t,pickSay(SAY.nopen));v='未击穿';c='#cfe4ff';detail=`命中${pt.label}未击穿（穿深 ${Math.round(rolled)} / 装甲 ${pt.def}）`;
+    fx.push({k:'boom',at:t.at,t0:performance.now(),d:250,r:.32});
+   }else{
+    t.hp=0;a.tp=(a.tp??0)+1;c='#ffd45c'; // tp 功勋计数
+    if(t.side===0){
+     t.cmdr=Math.random()*100<(100-(t.st??50))?'阵亡':'负伤'; // st 强壮 50 时为 50/50
+     v=`击毁·车长${t.cmdr}`;
+     detail=`${pt.label}被击穿（${Math.round(rolled)} / ${pt.def}），当场击毁，车长<b>${t.cmdr}</b>`;
+    }else{
+     v='击毁';
+     detail=`${pt.label}被击穿（${Math.round(rolled)} / ${pt.def}），当场击毁`;
+    }
+    fx.push({k:'boom',at:t.at,t0:performance.now(),d:700,r:.95});
+    bubbleSay(a,pickSay(SAY.kill));if(t.side===0&&t.cmdr==='负伤')bubbleSay(t,pickSay(SAY.wounded)); // 射手夸耀/负伤车长遗言
+   }
+  }
+ }
+ if(!hit)bubbleSay(t,pickSay(SAY.miss)); // 被射方气泡: 射偏
+ fx.push({k:'txt',at:t.at,v,c,t0:performance.now(),d:1200});
+ msg=`${a.name} → ${t.name}：${detail}`;
+ if(!t.hp){t.goals=[];t.order=null;t.planned=false;sel.delete(t);refresh()}
+ if(!alive(1).length){
+  const wnd=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='负伤').length;
+  const kia=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='阵亡').length;
+  over='win';msg=`胜利！共 ${turn} 回合，损失 ${wnd+kia} 辆（车长负伤 ${wnd}，阵亡 ${kia}）。`;
+ }else if(!alive(0).length){
+  const wnd=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='负伤').length;
+  const kia=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='阵亡').length;
+  over='lose';msg=`全队被击毁（车长负伤 ${wnd}，阵亡 ${kia}）。点“重新开始”。`;
+ }
+ $('info').innerHTML=msg;if(over){busy=false;ui();return}await wait(620);
+}
+function endFire(){
+ phase='plan';shooter=null;pending=null;busy=false;fireRunning=false;firePlan=new Map();turn++;clearCaches();
+ for(const u of units){u.fired=false;u.prevMode=u.bump?'stop':u.mode;u.planned=false;u.order=null}
+ refresh();sel=new Set(alive(0));
+ let n=0;
+ for(const u of alive(0)){
+  if(u.goals?.length){
+   const gm=canShift(u.prevMode,u.goalMode)?u.goalMode:(canShift(u.prevMode,'normal')?'normal':'slow');
+   const res=orderMove([u],u.goals,gm,{straight:!!u.goalStraight});if(res.ok)n++;else u.goals=[];
+  }
+ }
+ predictFriendlyBlocks();ensureValidMode();
+ msg=`第 ${turn} 回合，下达移动命令。`+(n?`${n} 辆车自动延续多回合途经点。`:'')+blockWarningHTML();ui();
+}
+async function act(){
+ if(busy||over)return;
+ if(phase==='plan'){const list=[...sel].length?[...sel]:alive(0);if(!list.length)return;aiSide(list);predictFriendlyBlocks();msg=`参谋已为 ${list.length} 辆车下令，检查后点“执行移动”。`+blockWarningHTML();pending=null;ui()}
+ else if(phase==='fire'&&!fireRunning){let n=0;for(const u of alive(0)){const b=bestTarget(u);if(b){firePlan.set(u,b.t);n++}}msg=`参谋已为 ${n} 辆我方车规划射击目标，检查后点“开始开火”。`;ui()}
+}
+function go(){
+ if(over)return start(mission);if(busy)return;
+ if(phase==='deploy'){
+  if(!alive(1).length){msg='这张地图没有敌军，请先在“地图编辑器”中添加敌军。';return ui()}
+  phase='plan';mode='normal';sel=new Set(alive(0));clearCaches();ensureValidMode();msg='第 1 回合，下达移动命令。';return ui();
+ }
+ if(phase==='plan')execute();else if(phase==='fire'&&!fireRunning)startFireExec();
+}
+
