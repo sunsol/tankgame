@@ -1,0 +1,271 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">
+<title>战斗结束结算</title>
+<link rel="stylesheet" href="styles/avatar.css">
+<style>
+ body{margin:0;padding:26px 30px;min-width:1600px;background:#141812;color:#e3dfc8;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+ .verdict{text-align:left;padding-left:19%;font-size:92px;font-weight:900;font-style:italic;letter-spacing:.22em;color:var(--gold,#ffd454);margin:6px 0 44px;opacity:0;transform:scale(1.45) rotate(-2deg);-webkit-text-stroke:2px rgba(20,12,0,.45);text-shadow:0 3px 0 rgba(90,50,0,.5),0 6px 14px rgba(0,0,0,.65),0 0 calc(26px) var(--glow,rgba(255,212,84,.4))}
+ .verdict.show{opacity:1;animation:slamIn .3s cubic-bezier(.2,1.5,.4,1) forwards}
+ @keyframes slamIn{0%{transform:scale(2.4) rotate(-2deg);opacity:0}60%{transform:scale(.96) rotate(-2deg);opacity:1}100%{transform:scale(1) rotate(-2deg)}}
+ .side{display:flex;align-items:center;gap:20px;margin:30px 0}
+ .side-char{font-size:56px;font-weight:900;line-height:1;flex:none}
+ .side-char.friendly{color:#4ade80}.side-char.enemy{color:#f43f5e}
+ .tankrows{display:flex;flex-direction:column;gap:16px;flex:1}
+ .tankrow{display:flex;flex-wrap:wrap;gap:16px 14px;width:100%;justify-content:flex-start}
+ .tankrow svg{height:80px;width:auto;display:block}
+ .side-divider{border:none;border-top:1px solid #3d4835;margin:12px 0}
+ .tankcell{position:relative;transition:filter .22s,opacity .22s}
+ .tankcell.destroyed{filter:grayscale(.35) brightness(.72);opacity:.55}
+ .tankcell.wreck{filter:grayscale(.85) brightness(.5);opacity:.45}
+ .tankcell.exploding svg{animation:shake .12s}
+ @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px) rotate(-2deg)}75%{transform:translateX(3px) rotate(2deg)}}
+ .boom{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-size:34px;pointer-events:none;z-index:5;animation:boomPop .24s forwards}
+ @keyframes boomPop{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}30%{opacity:1}100%{transform:translate(-50%,-75%) scale(1.5);opacity:0}}
+ .crewgrid{display:flex;justify-content:space-between;width:100%;gap:8px;margin-top:44px}
+ .crewgrid .crew-card{width:150px}
+ .crew-card.dead{filter:grayscale(1) brightness(.62)}
+ .wound-cross{position:absolute;top:-.35em;right:-.35em;width:1.15em;height:1.15em;line-height:1.15em;text-align:center;font-size:1em;font-weight:900;color:#fff;background:#d92b2b;border-radius:50%;z-index:5}
+ .crew-bar i.up{background:#ffe98a!important;box-shadow:0 0 .5em #ffd454}
+ .crew-bar.arrow{border:none;background:transparent;overflow:visible}
+ .crew-bar i.arrowfill{background:#ffe98a;clip-path:polygon(50% 0,100% 38%,68% 38%,68% 100%,32% 100%,32% 38%,0 38%);filter:drop-shadow(0 0 .3em #ffd454)}
+ .crew-upnum{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + .12em);color:#ffd454;font-size:.62em;font-weight:900;font-family:ui-monospace,monospace;opacity:0;transition:opacity .15s}
+ .crew-upnum.on{opacity:1}
+ .crew-card.pre{opacity:0;transform:translateY(14px)}
+ .crew-card.reveal{opacity:1;transform:none;transition:opacity .22s,transform .22s,filter .25s}
+ .crew-bar i{transition:height .32s ease}
+ .crew-attrs{padding-top:.95em;gap:.85em}
+</style></head><body>
+<div class="verdict" id="verdict">完胜</div>
+
+<div class="side"><div class="side-char enemy">敌</div><div class="tankrows" id="enemyGrid"></div></div>
+<hr class="side-divider">
+<div class="side"><div class="side-char friendly">我</div><div class="tankrows" id="allyGrid"></div></div>
+
+<div class="crewgrid" id="crewGrid"></div>
+
+<script src="src/avatar.js"></script>
+<script src="src/tanksvg.js"></script>
+<script>
+(function(){
+  const Q=new URLSearchParams(location.search);
+  const STATIC=Q.has('static');
+  if(STATIC){const st=document.createElement('style');st.textContent='*{transition:none!important;animation:none!important}';document.head.appendChild(st);}
+  const wait=ms=>new Promise(r=>setTimeout(r,STATIC?0:ms));
+  const randInt=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+  const pick=a=>a[Math.floor(Math.random()*a.length)];
+  const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+
+  // ---- 简易音效(参考 战斗结束.html) ----
+  let audioCtx=null;
+  function playSfx(kind){
+    if(STATIC) return;
+    try{
+      if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      if(audioCtx.state==='suspended') audioCtx.resume();
+      const ctx=audioCtx, now=ctx.currentTime;
+      const osc=ctx.createOscillator(), g=ctx.createGain();
+      osc.connect(g); g.connect(ctx.destination);
+      if(kind==='boom'){
+        osc.type='sawtooth';
+        osc.frequency.setValueAtTime(140,now);
+        osc.frequency.exponentialRampToValueAtTime(30,now+0.22);
+        g.gain.setValueAtTime(0.38,now);
+        g.gain.exponentialRampToValueAtTime(0.001,now+0.24);
+        osc.start(now); osc.stop(now+0.25);
+      }else if(kind==='pop'){
+        osc.type='triangle';
+        osc.frequency.setValueAtTime(420,now);
+        osc.frequency.exponentialRampToValueAtTime(760,now+0.08);
+        g.gain.setValueAtTime(0.2,now);
+        g.gain.exponentialRampToValueAtTime(0.001,now+0.09);
+        osc.start(now); osc.stop(now+0.1);
+      }else if(kind==='stamp'){
+        osc.type='square';
+        osc.frequency.setValueAtTime(220,now);
+        osc.frequency.exponentialRampToValueAtTime(75,now+0.14);
+        g.gain.setValueAtTime(0.34,now);
+        g.gain.exponentialRampToValueAtTime(0.001,now+0.16);
+        osc.start(now); osc.stop(now+0.17);
+      }else if(kind==='fanfare'){
+        osc.type='triangle';
+        osc.frequency.setValueAtTime(392,now);
+        osc.frequency.setValueAtTime(523.25,now+0.09);
+        osc.frequency.setValueAtTime(659.25,now+0.18);
+        g.gain.setValueAtTime(0.26,now);
+        g.gain.exponentialRampToValueAtTime(0.001,now+0.36);
+        osc.start(now); osc.stop(now+0.38);
+      }
+    }catch(_){}
+  }
+
+  // ---- 参数(来自测试页) ----
+  const mode=Q.get('mode')==='defense'?'defense':'attack';
+  const enemyTotal=Math.max(1,Math.min(30,parseInt(Q.get('enemy')||'12',10)||12));
+  const allyTotal=Math.max(1,Math.min(15,parseInt(Q.get('ally')||'10',10)||10));
+  let preset=Q.get('result')||'perfect';
+  if(preset==='random') preset=pick(['perfect','great','mid','win','lose']);
+  const factionParam=Q.get('faction')||'random';
+  const faction=factionParam==='random'?pick(['uk','us']):factionParam;
+
+  // ---- 按结果等级(参照原战斗结束.html runBattle)推导击毁/损失数 ----
+  let enemyDestroyed=enemyTotal, allyLost=0;
+  if(preset==='great'){ allyLost=Math.min(allyTotal,randInt(1,2)); enemyDestroyed=Math.max(0,enemyTotal-randInt(0,2)); }
+  else if(preset==='mid'){ allyLost=Math.min(allyTotal,randInt(3,4)); enemyDestroyed=Math.max(0,enemyTotal-randInt(2,4)); }
+  else if(preset==='win'){ allyLost=Math.min(allyTotal,randInt(5,6)); enemyDestroyed=Math.max(0,enemyTotal-randInt(5,6)); }
+  else if(preset==='lose'){ allyLost=Math.min(allyTotal,randInt(7,9)); enemyDestroyed=Math.min(enemyTotal,randInt(2,5)); }
+  const TIERS={
+    perfect:{label:'完胜',color:'#ffd454',team:mode==='defense'?1:2,kill:1},
+    great:{label:'大胜',color:'#4ade80',team:mode==='defense'?0:1,kill:1},
+    mid:{label:'中胜',color:'#38bdf8',team:0,kill:mode==='defense'?0:1},
+    win:{label:'胜利',color:'#a8c284',team:0,kill:0},
+    lose:{label:'失败',color:'#f43f5e',team:0,kill:0}
+  };
+  const tier=TIERS[preset]||TIERS.perfect;
+
+  // ---- 敌我坦克名单 ----
+  const POOLS={
+    uk:['十字军I','十字军III','瓦伦丁VIII','丘吉尔III','克伦威尔IV','丘吉尔VII','彗星','萤火虫','百夫长II','百夫长III'],
+    us:['M3斯图亚特','M3李','M4/75','M4/76','M36','M26','M26E4'],
+    de:['4号D型','3号突击炮E型','3号G型','3号J型','4号F型','3号突击炮F型','黄鼠狼II','4号H型','3号突击炮G型','豹D型','豹G型','4号驱逐车(Lang)','犀牛','象式','猎豹','虎I','虎王','猎虎']
+  };
+  const cycle=(pool,n)=>Array.from({length:n},(_,i)=>pool[i%pool.length]);
+  const enemyNames=cycle(POOLS[faction],enemyTotal);
+  const allyNames=cycle(POOLS.de,allyTotal);
+
+  const destroyedOrder=shuffle(enemyNames.map((_,i)=>i)).slice(0,enemyDestroyed);
+  const allyShuffle=shuffle(allyNames.map((_,i)=>i));
+  const lostOrder=allyShuffle.slice(0,allyLost);
+  const lostSet=new Set(lostOrder);
+  const aliveList=allyShuffle.slice(allyLost);
+  const battleKills=new Array(allyTotal).fill(0);
+  for(let k=0;k<enemyDestroyed;k++){
+    const t=(Math.random()<0.85&&aliveList.length)?pick(aliveList):randInt(0,allyTotal-1);
+    battleKills[t]++;
+  }
+
+  const destroyedSet=new Set(), wreckSet=new Set(); // 供缩放重排时保留状态
+  function cell(name, cls){
+    const t=TankSVG.byName(name);
+    return '<div class="tankcell'+(cls?' '+cls:'')+'">'+TankSVG.wrapSVG(t,undefined,170)+'</div>';
+  }
+  function renderTanks(elId, names, kind){
+    var el=document.getElementById(elId);
+    var html='<div class="tankrow">';
+    for(var i=0;i<names.length;i++)
+      html+=cell(names[i], kind==='enemy'&&destroyedSet.has(i)?'destroyed':kind==='ally'&&wreckSet.has(i)?'wreck':'');
+    html+='</div>';
+    el.innerHTML=html;
+  }
+  renderTanks('enemyGrid',enemyNames,'enemy');
+  renderTanks('allyGrid',allyNames,'ally');
+  var resizeTimer=null;
+  window.addEventListener('resize',function(){
+    clearTimeout(resizeTimer);
+    resizeTimer=setTimeout(function(){ renderTanks('enemyGrid',enemyNames,'enemy'); renderTanks('allyGrid',allyNames,'ally'); },200);
+  });
+
+  // ---- 队员(10人基准名单, 超出补名) ----
+  const NAMES=['李铁山','王铁柱','赵大山','汉斯·穆勒','奥托·冯·施密特','约翰·克鲁格','弗里茨·朗格','埃里希·诺伊曼','卡尔·布劳德','维尔纳·基塞尔'];
+  const PRIOR_TD=[24,18,12,8,5,3,2,1,0,0];
+  const crew=[];
+  for(let i=0;i<allyTotal;i++){
+    const lost=lostSet.has(i);
+    const delta={hr:0,ag:0,es:0};
+    let upAttr=null;
+    if(!lost){
+      const rolls=tier.team+tier.kill*battleKills[i];
+      if(rolls>0){ upAttr=pick(['hr','ag','es']); delta[upAttr]=Math.min(3,rolls); } // 本场只升级一个属性, 最多3点
+    }
+    crew.push({
+      name:NAMES[i]||('队员'+(i+1)),
+      hr:randInt(35,45), ag:randInt(35,45), es:randInt(35,50),
+      td:(PRIOR_TD[i]||0), upAttr:upAttr,
+      battleKills:battleKills[i], delta:delta,
+      dead:lost&&Math.random()<0.5, wounded:lost&&Math.random()<0.5
+    });
+    if(lost&&!crew[i].dead&&!crew[i].wounded) crew[i].wounded=true;
+  }
+  var grid=document.getElementById('crewGrid');
+  var cards=[];
+  crew.forEach(function(p){
+    var holder=document.createElement('div');
+    holder.innerHTML=CrewAvatar.crewCardHTML(p,150);
+    var root=holder.firstElementChild;
+    root.classList.add('pre');
+    if(p.upAttr && !p.dead){ // 升级竖条预置为箭头(高度0起步, 动画按点数生长)
+      var bi0=['hr','ag','es','td'].indexOf(p.upAttr);
+      var bar0=root.querySelectorAll('.crew-attr')[bi0];
+      bar0.querySelector('.crew-bar').classList.add('arrow');
+      var f0=bar0.querySelector('.crew-bar i'); f0.classList.add('arrowfill'); f0.style.height='0%';
+    }
+    grid.appendChild(root);
+    cards.push({p:p,root:root});
+  });
+
+  async function boom(el,emoji){
+    el.classList.add('exploding');
+    var fx=document.createElement('span'); fx.className='boom'; fx.textContent=emoji;
+    el.appendChild(fx);
+    playSfx('boom');
+    await wait(120);
+    fx.remove(); el.classList.remove('exploding');
+  }
+
+  async function play(){
+    var eCells=document.querySelectorAll('#enemyGrid .tankcell');
+    for(var n=0;n<destroyedOrder.length;n++){
+      await boom(eCells[destroyedOrder[n]],'💥');
+      destroyedSet.add(destroyedOrder[n]);
+      eCells[destroyedOrder[n]].classList.add('destroyed');
+      await wait(90);
+    }
+    await wait(100);
+    var aCells=document.querySelectorAll('#allyGrid .tankcell');
+    for(var m=0;m<lostOrder.length;m++){
+      await boom(aCells[lostOrder[m]],'🔥');
+      wreckSet.add(lostOrder[m]);
+      aCells[lostOrder[m]].classList.add('wreck');
+      await wait(110);
+    }
+    await wait(120);
+    var v=document.getElementById('verdict');
+    v.textContent=tier.label; v.style.color=tier.color; v.style.setProperty('--glow', tier.color+'59'); v.classList.add('show');
+    playSfx(preset==='lose'?'stamp':'fanfare');
+    await wait(340);
+    var order=['hr','ag','es','td'];
+    for(var c=0;c<cards.length;c++){
+      var it=cards[c], p=it.p, root=it.root;
+      root.classList.remove('pre'); root.classList.add('reveal');
+      playSfx('pop');
+      await wait(140);
+      if(p.dead){
+        root.classList.add('dead');
+      }else{
+        if(p.wounded){
+          var cross=document.createElement('span'); cross.className='wound-cross'; cross.textContent='✚';
+          root.querySelector('.crew-portrait').appendChild(cross);
+        }
+        var bars=root.querySelectorAll('.crew-attr');
+        order.forEach(function(k,bi){
+          var fill=bars[bi].querySelector('.crew-bar i');
+          if(k===p.upAttr){
+            bars[bi].querySelector('.crew-bar').classList.add('arrow');
+            fill.classList.add('arrowfill');
+            var targetPct=Math.min(100,p.delta[k]/3*100); // 箭头长短表示升级点数(1/2/3点=33%/67%/100%)
+            requestAnimationFrame(function(){ fill.style.height=targetPct+'%'; });
+          }else if(k==='td' && p.battleKills>0){
+            var tpct=Math.min(100,(p.td+p.battleKills)/30*100);
+            requestAnimationFrame(function(){ fill.style.height=tpct+'%'; });
+          }
+        });
+      }
+      await wait(180);
+    }
+  }
+  play();
+
+  // 点击任意处返回测试页(保留参数)
+  document.addEventListener('click',function(){
+    location.href='battle-test.html?'+Q.toString();
+  });
+})();
+</script></body></html>

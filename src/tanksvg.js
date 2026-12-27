@@ -295,7 +295,7 @@
       }
     },
     {
-      id: 'jpz4l', name: '4号驱逐车(Lang)', en: 'Jagdpanzer IV/70(V)', nat: 'de', role: 'td',
+      id: 'jpz4l', name: '4号驱逐车', en: 'Jagdpanzer IV/70(V)', nat: 'de', role: 'td',
       gun: '75mm L/70', weight: '25.8t', year: '1944',
       cue: '极低矮流线楔形大倾角车体，极长无制退器 75mm L/70 主炮大幅探出车头！',
       svg: () => {
@@ -857,13 +857,26 @@
   ];
 
   const VB = {pz4d:'17.0 27.5 120.5 68.0',stug3e:'19.0 35.5 120.0 60.0',pz3g:'19.0 27.5 124.0 68.0',stug3f:'19.0 34.5 155.0 61.0',pz3j:'19.0 26.5 142.0 69.0',marder2:'22.0 23.0 145.0 72.5',pz4f:'17.0 27.5 149.0 68.0',stug3g:'18.0 32.5 163.0 63.0',pz4h:'17.0 26.5 155.0 69.0',jpz4l:'17.0 34.5 181.0 61.0',pantherd:'13.0 17.5 180.0 78.0',nashorn:'13.0 19.0 196.5 76.5',pantherg:'13.0 19.5 182.0 76.0',jpanther:'13.0 21.5 200.5 74.0',tiger1:'11.0 14.5 172.5 81.0',ferdinand:'11.0 18.0 182.5 77.5',tiger2:'7.0 13.5 206.5 82.0',jagdtiger:'5.0 13.0 195.0 82.5',crusader1:'12.5 36.0 129.0 59.5',crusader3:'12.5 35.0 135.5 60.5',valentine8:'21.0 33.0 124.0 62.5',churchill3:'7.0 20.5 149.0 75.0',cromwell4:'15.0 23.5 139.5 72.0',churchill7:'7.0 20.5 155.5 75.0',comet:'13.0 21.5 164.5 74.0',firefly:'17.0 19.5 180.5 76.0',centurion2:'7.0 16.5 182.5 79.0',centurion3:'7.0 15.5 192.0 80.0',m3stuart:'27.0 24.5 96.0 71.0',m3lee:'18.0 8.5 138.0 87.0',m4_75:'17.0 19.5 125.0 76.0',m4_76:'16.0 18.5 160.0 77.0',m36:'15.0 21.0 171.0 74.5',m26:'11.0 19.5 181.5 76.0',m26e4:'11.0 16.5 206.5 79.0',}; // 每型实测包围盒viewBox(同宽下填满画布, 消除德军偏小)
+  /* ===== 坦克瓦片图(assets/tanks/<id>.png, 统一朝左, 150x60规格切图) ===== */
+  const SPRITE_SIZE = {pz4d:[146,70],stug3e:[136,54],pz3g:[142,70],stug3f:[154,56],pz3j:[144,70],marder2:[142,64],pz4f:[145,70],stug3g:[155,57],pz4h:[160,69],jpz4l:[168,53],pantherd:[167,68],nashorn:[163,67],pantherg:[168,67],jpanther:[169,62],tiger1:[163,68],ferdinand:[162,70],tiger2:[170,67],jagdtiger:[168,66],crusader1:[144,58],crusader3:[144,58],valentine8:[137,58],churchill3:[164,61],cromwell4:[144,59],churchill7:[163,61],comet:[156,62],firefly:[157,67],centurion2:[168,66],centurion3:[166,65],m3stuart:[112,66],m3lee:[131,76],m4_75:[134,69],m4_76:[144,77],m36:[159,75],m26:[167,71],m26e4:[168,73]};
+  const SPRITE_DIR = 'assets/tanks/';
   function wrapSVG(tank, flip, widthPx) {
     if (widthPx !== undefined && widthPx < 100) return ''; // 小于100px不绘制(无分辨度)
+    const sp = SPRITE_SIZE[tank.id];
+    if (sp) {
+      // 瓦片图里所有坦克都朝左: 德军默认翻转朝右(我方), 英美保持朝左(敌方)
+      const f = flip !== undefined ? flip : tank.nat === 'de';
+      const [w, h] = sp;
+      return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"><image href="${SPRITE_DIR}${tank.id}.png" width="${w}" height="${h}"${f ? ` transform="translate(${w} 0) scale(-1 1)"` : ''}/></svg>`;
+    }
     const f = flip !== undefined ? flip : tank.nat !== 'de'; // 默认: 德军面向右(我方), 英美面向左(敌军), 显式传参可覆盖
     const vb = (VB[tank.id] || '0 0 220 100').split(' ').map(Number);
     const cx = vb[0] + vb[2] / 2;
     return `<svg viewBox="${vb.join(' ')}" xmlns="http://www.w3.org/2000/svg"><g ${f ? `transform="translate(${2 * cx} 0) scale(-1 1)"` : ''}>${tank.svg()}</g></svg>`;
   }
-  function byName(name) { return TANKS.find(t => t.name === name) || TANKS.find(t => t.name.replace(/（.*?）/g, '') === name); }
+  function byName(name) {
+    const norm = s => String(s == null ? '' : s).replace(/[（(].*?[）)]/g, '').trim();
+    return TANKS.find(t => t.name === name) || TANKS.find(t => norm(t.name) === norm(name));
+  }
   window.TankSVG = { TANKS, wrapSVG, byName };
 })();

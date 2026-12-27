@@ -697,7 +697,7 @@
     const rank = rankNameFromTd(td);
     const small = (widthPx || 180) < 150; // 小于150px不显示姓名, 改由头像悬停提示
     const bar = (label, cn, val, pct) =>
-      `<div class="crew-attr" data-tip="${cn} ${label}：${val}"><div class="crew-bar"><i style="height:${Math.max(0, Math.min(100, pct))}%"></i></div><span>${label}</span></div>`;
+      `<div class="crew-attr" data-tip="${cn}：${val}"><div class="crew-bar"><i style="height:${Math.max(0, Math.min(100, pct))}%"></i></div><span>${label}</span></div>`;
     return `<div class="crew-card" style="--cw:${widthPx || 180}px">` +
       `<div class="crew-left"><div class="crew-portrait" data-tip="${small ? `${person.name || ''} · 军衔：${rank}` : `军衔：${rank}`}"><span class="crew-face">${portraitSVG(person)}</span></div>` +
       `${small ? '' : `<div class="crew-name" style="font-size:${Math.min(.95, +(5.8 / Math.max(1, [...(person.name || '')].reduce((s, ch) => s + (ch.codePointAt(0) > 255 ? 1 : ch === ' ' ? .3 : .55), 0))).toFixed(2))}em">${person.name || ''}</div>`}</div>` +
