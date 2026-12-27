@@ -685,7 +685,7 @@
     const td = +person.td || 0;
     const dna = person.dna || ensureDNA(person); // 首次渲染即把DNA写回人物对象, 保存时连头像一起存
     const rankId = rankIdFromTd(td);
-    return buildPortraitSVG(dna, idx || 0, { rankId, uniformIdx: person.uniformIdx ?? GROUP_UNIFORM[RANKS[rankId].group] });
+    return buildPortraitSVG(dna, idx || 0, { rankId, flip: false, uniformIdx: person.uniformIdx ?? GROUP_UNIFORM[RANKS[rankId].group] });
   }
 
   /* ===== 人物卡片模板: 左头像+姓名/军衔, 右侧上二下二四竖条(hr/ag/es/td), hover 竖条显示中文名+数值 ===== */

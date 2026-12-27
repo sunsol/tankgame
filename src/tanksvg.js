@@ -856,10 +856,13 @@
     }
   ];
 
+  const VB = {pz4d:'17.0 27.5 120.5 68.0',stug3e:'19.0 35.5 120.0 60.0',pz3g:'19.0 27.5 124.0 68.0',stug3f:'19.0 34.5 155.0 61.0',pz3j:'19.0 26.5 142.0 69.0',marder2:'22.0 23.0 145.0 72.5',pz4f:'17.0 27.5 149.0 68.0',stug3g:'18.0 32.5 163.0 63.0',pz4h:'17.0 26.5 155.0 69.0',jpz4l:'17.0 34.5 181.0 61.0',pantherd:'13.0 17.5 180.0 78.0',nashorn:'13.0 19.0 196.5 76.5',pantherg:'13.0 19.5 182.0 76.0',jpanther:'13.0 21.5 200.5 74.0',tiger1:'11.0 14.5 172.5 81.0',ferdinand:'11.0 18.0 182.5 77.5',tiger2:'7.0 13.5 206.5 82.0',jagdtiger:'5.0 13.0 195.0 82.5',crusader1:'12.5 36.0 129.0 59.5',crusader3:'12.5 35.0 135.5 60.5',valentine8:'21.0 33.0 124.0 62.5',churchill3:'7.0 20.5 149.0 75.0',cromwell4:'15.0 23.5 139.5 72.0',churchill7:'7.0 20.5 155.5 75.0',comet:'13.0 21.5 164.5 74.0',firefly:'17.0 19.5 180.5 76.0',centurion2:'7.0 16.5 182.5 79.0',centurion3:'7.0 15.5 192.0 80.0',m3stuart:'27.0 24.5 96.0 71.0',m3lee:'18.0 8.5 138.0 87.0',m4_75:'17.0 19.5 125.0 76.0',m4_76:'16.0 18.5 160.0 77.0',m36:'15.0 21.0 171.0 74.5',m26:'11.0 19.5 181.5 76.0',m26e4:'11.0 16.5 206.5 79.0',}; // 每型实测包围盒viewBox(同宽下填满画布, 消除德军偏小)
   function wrapSVG(tank, flip, widthPx) {
     if (widthPx !== undefined && widthPx < 100) return ''; // 小于100px不绘制(无分辨度)
     const f = flip !== undefined ? flip : tank.nat !== 'de'; // 默认: 德军面向右(我方), 英美面向左(敌军), 显式传参可覆盖
-    return `<svg viewBox="0 0 220 100" xmlns="http://www.w3.org/2000/svg"><g ${f ? 'transform="scale(-1,1) translate(-220,0)"' : ''}>${tank.svg()}</g></svg>`;
+    const vb = (VB[tank.id] || '0 0 220 100').split(' ').map(Number);
+    const cx = vb[0] + vb[2] / 2;
+    return `<svg viewBox="${vb.join(' ')}" xmlns="http://www.w3.org/2000/svg"><g ${f ? `transform="translate(${2 * cx} 0) scale(-1 1)"` : ''}>${tank.svg()}</g></svg>`;
   }
   function byName(name) { return TANKS.find(t => t.name === name) || TANKS.find(t => t.name.replace(/（.*?）/g, '') === name); }
   window.TankSVG = { TANKS, wrapSVG, byName };
