@@ -677,9 +677,13 @@
     };
   }
   const GROUP_UNIFORM = { enlisted: 0, lt: 3, maj: 4, gen: 1 }; // 新兵野战灰绿/尉官卡其沙黄/校官海军蓝/将官装甲黑(UNIFORMS下标)
+  function ensureDNA(person) {
+    if (!person.dna) person.dna = crewDNA(person.seed ?? person.name ?? 'crew');
+    return person.dna;
+  }
   function portraitSVG(person, idx) {
     const td = +person.td || 0;
-    const dna = person.dna || crewDNA(person.seed ?? person.name ?? idx ?? 'crew');
+    const dna = person.dna || ensureDNA(person); // 首次渲染即把DNA写回人物对象, 保存时连头像一起存
     const rankId = rankIdFromTd(td);
     return buildPortraitSVG(dna, idx || 0, { rankId, uniformIdx: person.uniformIdx ?? GROUP_UNIFORM[RANKS[rankId].group] });
   }
@@ -703,5 +707,5 @@
       `</div></div>`;
   }
 
-  window.CrewAvatar = { RANKS, rankIdFromTd, rankNameFromTd, crewDNA, portraitSVG, crewCardHTML };
+  window.CrewAvatar = { RANKS, rankIdFromTd, rankNameFromTd, crewDNA, ensureDNA, portraitSVG, crewCardHTML };
 })();
