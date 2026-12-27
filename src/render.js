@@ -178,14 +178,22 @@ function tank(u){
   g.strokeStyle='#2a2013';g.lineWidth=.08;g.beginPath();g.moveTo(-.18,-.12);g.lineTo(.18,.12);g.moveTo(.18,-.15);g.lineTo(-.12,.15);g.stroke();
   g.restore();return;
  }
- const body=foe?'#9c4430':'#3f6b5e',top=foe?'#cc6246':'#66a190',dark='#201a12';
+ let body=foe?'#9c4430':'#3f6b5e',top=foe?'#cc6246':'#66a190';const dark='#201a12';
+ if(phase==='plan'&&u.planned&&u.order?.path){body='#2f5fd0';top='#6f9be8'} // 已规划路线: 蓝
+ else if(phase==='fire'){if(firePlan.has(u)){body='#2f5fd0';top='#6f9be8'}else if(fireGray.has(u)){body='#8f8f87';top='#bcbcb4'}} // 已规划开火: 蓝; 不能开火: 灰
  if(sel.has(u)){g.strokeStyle='#fffbe0';g.lineWidth=.07;g.strokeRect(-.46,-.46,.92,.92)}
  g.save();g.globalAlpha=phase==='fire'&&u.fired?.62:1;
  g.rotate(u.drawFace!==null&&u.drawFace!==undefined?u.drawFace:u.face*Math.PI/4);
  const k=(T.cls==='重坦克'?1.12:T.cls==='轻坦克'?.82:.96)*.6,L=1.2*k,Wd=.9*k;
+ const bLen=T.sfx>=2?.62:T.sfx>=1?.5:.42;
+ if(map[u.at]==='bunker'||map[u.at]==='hq'||map[u.at]==='house'){ // 在阵地/总部/房屋内只露炮塔与炮管
+  g.fillStyle=top;
+  if(T.fixed)g.fillRect(-L*.32,-Wd*.24,L*.52,Wd*.48);
+  else{g.beginPath();g.arc(-.03,0,.28*k,0,7);g.fill();if(T.cls==='重坦克'){g.fillStyle=dark;g.fillRect(bLen-.06,-.07,.09,.14)}}
+  g.fillStyle=dark;g.fillRect(0,-.045*(T.sfx>=2?1.2:1),bLen,.09*(T.sfx>=2?1.2:1));g.restore();g.restore();return;
+ }
  g.fillStyle=dark;g.fillRect(-L/2,-Wd/2,L,Wd*.29);g.fillRect(-L/2,Wd*.21,L,Wd*.29);
  g.fillStyle=body;g.fillRect(-L*.46,-Wd*.3,L*.92,Wd*.6);
- const bLen=T.sfx>=2?.62:T.sfx>=1?.5:.42;
  g.fillStyle=dark;g.fillRect(0,-.045*(T.sfx>=2?1.2:1),bLen,.09*(T.sfx>=2?1.2:1));
  if(T.fixed){g.fillStyle=top;g.fillRect(-L*.32,-Wd*.24,L*.52,Wd*.48)}
  else{g.fillStyle=top;g.beginPath();g.arc(-.03,0,.28*k,0,7);g.fill();if(T.cls==='重坦克'){g.fillStyle=dark;g.fillRect(bLen-.06,-.07,.09,.14)}}
@@ -226,6 +234,7 @@ function frame(){
   }
   if(phase==='plan'&&!busy)for(const u of alive(0))drawPlannedOrder(u);
   if(phase==='plan'&&!busy)drawBlockWarnings();
+  fireGray=phase==='fire'?new Set(units.filter(u=>u.hp&&!firePlan.has(u)&&!targetsOf(u).length)):new Set();
   for(const u of units)if(!u.hp&&(clear||vis.has(u.at)))tank(u);
   for(const u of units)if(u.hp&&visible(u))tank(u);
   if(phase==='plan'&&!busy)for(const u of alive(0))drawOrderBadge(u);

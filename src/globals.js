@@ -17,3 +17,4 @@ let cam={x:0,y:0,z:24},W=300,H=400,drag=null,pointers=new Map(),pinch=null;
 let fileTarget='game',reachCache={key:'',cells:[]},rangeCache={key:'',vis:[],fire:[]};
 let blockWarnings=[],blockedUnits=new Map();
 let firePlan=new Map(),fireRunning=false; // 开火规划: shooter->target 映射; fireRunning=统一执行中
+let fireGray=new Set(); // 开火阶段无可射目标的坦克集合(每帧在 frame() 中刷新, tank() 据此染灰)
