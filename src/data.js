@@ -7,7 +7,7 @@
  *   cover = 目标受弹值地形系数（灌木=0.5；房屋=0.33；岩山/建筑/森林 = 0；阵地/总部按掩体半TS计算）
  */
 const TER={
- road:  {n:'道路',c:1, y:1,f:'#c2ab7c',cover:1},
+ road:  {n:'道路',c:1.4,y:1,f:'#c2ab7c',cover:1},
  plain: {n:'平地',c:2, y:1,f:'#c2ab7c',cover:1},
  grass: {n:'灌木',c:2, y:1,f:'#a9ab68',cover:.5},
  waste: {n:'荒地',c:4, y:1,f:'#b09a76',cover:1},

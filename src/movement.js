@@ -2,7 +2,7 @@
 /**
  * ================ 5. 寻路、道路弯道、多回合途经点与统一冲突解算 ================
  */
-const stepCost=(t,diag)=>diag?Math.round(TER[t].c*2.8284):TER[t].c*2;
+const stepCost=(t,diag)=>diag?Math.round(TER[t].c*2.8284):Math.round(TER[t].c*2);
 function reach(u,md,blocked,startAt=u.at,startFace=u.face,budgetOverride=null){
  const startKey=(startAt<<3)|startFace,spec=moveSpec(u.type,md);
  const none={ends:new Map([[startAt,{cost:0,key:startKey}]]),prev:new Int32Array(CELLS*8).fill(-1),budget:1,spec};
