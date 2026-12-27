@@ -1,0 +1,18 @@
+/* 人物头像卡片模板样式(配合 src/avatar.js 的 CrewAvatar.crewCardHTML), 尺寸由内联 --cw(卡片宽度px)驱动, 内部尺寸用 em */
+.crew-card{display:flex;gap:.7em;align-items:center;width:var(--cw,180px);font-size:calc(var(--cw,180px)/10);background:#1d221b;border:1px solid #3a4334;border-radius:.5em;padding:.7em 1.15em .7em .5em;color:#e4e0cb;font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;box-sizing:border-box}
+.crew-left{display:flex;flex-direction:column;align-items:center;gap:.3em;flex:none;width:6em}
+.crew-portrait{position:relative;width:6em;height:6em;cursor:default}
+.crew-face{display:block;width:100%;height:100%;border-radius:.4em;overflow:hidden;border:1px solid #5e6d52;background:#232a22;box-sizing:border-box}
+.crew-face svg{width:100%;height:100%;display:block}
+.crew-name{font-size:.95em;font-weight:700;line-height:1.15;text-align:center;white-space:nowrap}
+.crew-attrs{flex:1;display:flex;flex-direction:column;gap:.4em}
+.crew-attrrow{display:flex;gap:.9em;justify-content:space-around}
+.crew-attr{position:relative;display:flex;flex-direction:column;align-items:center;gap:.22em;cursor:default}
+.crew-bar{width:.5em;height:2.15em;border:1px solid #5e6d52;border-radius:.3em;background:#141713;display:flex;align-items:flex-end;overflow:hidden}
+.crew-bar i{display:block;width:100%;background:#e8a838;min-height:1px}
+.crew-attrrow .crew-attr:nth-child(2) .crew-bar i{background:#7fb069}
+.crew-attrrow:last-child .crew-attr:first-child .crew-bar i{background:#5b8e7d}
+.crew-attrrow:last-child .crew-attr:last-child .crew-bar i{background:#c1666b}
+.crew-attr span{font-size:.68em;font-family:ui-monospace,Consolas,monospace;color:#9aa089;line-height:1}
+.crew-attr::after,.crew-portrait::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + .45em);transform:translateX(-50%);background:#0d0f0c;border:1px solid #ffd454;color:#ffd454;font-size:.72em;font-weight:700;padding:.28em .55em;border-radius:.3em;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s;z-index:30}
+.crew-attr:hover::after,.crew-portrait:hover::after{opacity:1}
