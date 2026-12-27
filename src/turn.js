@@ -122,7 +122,7 @@ async function fire(a,t){
   let r=Math.random(),pt=s.parts[s.parts.length-1];
   for(const p of s.parts){if(r<=p.prob){pt=p;break}r-=p.prob}
   if(pt.bunker){
-   bubbleSay(t,pickSay(SAY.bunker));v='阵地阻挡';c='#cfe4ff';detail='命中阵地掩体，未击穿';
+   bubbleSay(t,pickSay(SAY.bunker));v='掩体阻挡';c='#cfe4ff';detail=`命中${pt.label}，未击穿`;
    fx.push({k:'boom',at:t.at,t0:performance.now(),d:250,r:.32});
   }else{
    const rolled=s.nomPen*(.7+Math.random()*.6);

@@ -135,8 +135,8 @@ function playEdit(){
  if(bad){msg=bad;return edUI()}save();start(ed.name);
 }
 for(const k in TOOLS){const b=document.createElement('button');b.dataset.t=k;b.textContent=TOOLS[k];b.onclick=()=>{if(k==='point'&&ed.tool==='point')ed.size=1-ed.size;ed.tool=k;if(k==='line'&&!['road','water'].includes(ed.terr))ed.terr='road';msg='';edUI()};$('tools2').appendChild(b)}
-for(const k of['road','plain','grass','waste','desert','water','bridge','forest','mount','house','bldg','bunker','hq']){
- const t=TER[k],b=document.createElement('button');b.dataset.t=k;b.title=`移动 ${t.c>=99?'不可通行':t.c/2}，视野 ${t.y===0?'遮挡':t.y===3?'-3':'通透'}`;
+for(const k of['road','plain','grass','waste','desert','water','bridge','forest','mount','house','bldg','bunker','hq','ocean','wetland','mud']){
+ const t=TER[k],b=document.createElement('button');b.dataset.t=k;b.title=`移动 ${t.c>=99?'不可通行':t.c/2}，视野 ${t.y===0?'遮挡':t.y>=3?('-'+t.y):'通透'}`;
  const sw=document.createElement('canvas');sw.width=sw.height=48;sw.dataset.t=k;b.append(sw,t.n);
  b.onclick=()=>{ed.terr=k;if(!['point','area','line'].includes(ed.tool))ed.tool='point';msg=`${t.n}：${b.title}`;edUI()};$('palette').appendChild(b)}
 {const b=document.createElement('button');b.dataset.t='enemy';b.title='放置/旋转/删除敌军';

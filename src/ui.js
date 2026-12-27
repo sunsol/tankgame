@@ -48,7 +48,7 @@ function describe(h){
  const zTag=phase==='edit'&&zone.has(h)?'　<span style="color:#7fb5ff">布阵区</span>':'';
  const bw=phase==='plan'?blockWarnings.find(w=>w.hitAt===h):null;
  const bwTag=bw?`<br><span style="color:#ffd45c">⚠ 互堵预测：${bw.u.name} 将被 ${bw.blocker.name} 挡在此格</span>`:'';
- const terLine=`(${col(h)},${row(h)}) ${ter.n}　${ter.c>=99?'不可通行':'移动 '+ter.c/2}${ter.y===0?'　挡视线':ter.y===3?'　视野-3':''}${ter.cover<1?`　受弹×${ter.cover}`:map[h]==='bunker'?'　掩蔽车体/半TS':''}${zTag}`;
+ const terLine=`(${col(h)},${row(h)}) ${ter.n}　${ter.c>=99?'不可通行':'移动 '+ter.c/2}${ter.y===0?'　挡视线':ter.y>=3?`　视野-${ter.y}`:''}${ter.cover<1?`　受弹×${ter.cover}`:(map[h]==='bunker'||map[h]==='hq')?'　掩蔽车体/半TS':''}${zTag}`;
  if(u&&visible(u)){
   if(!u.hp)return`${terLine} · ${u.name} 残骸`+(!u.side?`（车长${u.cmdr}）`:'');
   const T=TANKS[u.type];
@@ -61,7 +61,7 @@ function describe(h){
    const x=shot(shooter,u);
    if(!x)return`<b>${shooter.name} → ${u.name}</b><br>打不到：超出射程、${TANKS[shooter.type].fixed?'固定炮射界(±33°)':'射界'}或被遮挡。`;
    let rows=x.parts.map(p=>`<tr><td>${p.label}</td><td>${Math.round(p.prob*100)}%</td><td>${p.bunker?'掩体':p.def}</td><td>${p.bunker?'0%':Math.round(p.pk*100)+'%'}</td></tr>`).join('');
-   return`<b>${shooter.name} → ${u.name}</b>（${x.d}格/${Math.round(x.d*200)}m，偏${x.o}°${x.inBunker?'，阵地遮蔽车体':''}）<br>`+
+   return`<b>${shooter.name} → ${u.name}</b>（${x.d}格/${Math.round(x.d*200)}m，偏${x.o}°${x.inBunker?'，掩体遮蔽车体':''}）<br>`+
     `V=${x.V}（面积${x.area}×距${x.df}×地${x.tf}） 基础${x.base} 技${x.skill} 修正×${Math.round(x.am*100)/100}<br>`+
     `<b>命中 ${x.hit}%</b> · 穿深 ${x.nomPen}（${x.loPen}~${x.hiPen}） · 总击穿 <b>${x.pk}%</b> · 击毁 <b>${x.killPct}%</b>`+
     `<table class="bk"><tr><th>部位</th><th>概率</th><th>装甲</th><th>击穿</th></tr>${rows}</table>`;

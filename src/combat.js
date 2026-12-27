@@ -21,11 +21,11 @@ function shot(a,t,at=a.at,face=a.face){
  const d=Math.round(rawD*10)/10,dInt=Math.floor(rawD+.001),df=distFactor(dInt);
  const terKey=map[t.at],ter=TER[terKey],o=offAngle(t.at,at,t.face),wf=faceWeights(o);
  const names=['正面','侧面','背面'],parts=[];let totalTS=0;
- if(terKey==='bunker'){
+ if(terKey==='bunker'||terKey==='hq'){ // 阵地/总部同规则: 只算炮塔TS + 掩体半TS, 不算车体
   for(const [fi,w] of wf){parts.push({label:`炮塔${names[fi]}`,ts:T.tTS[fi]*w,def:T.tDef[fi],bunker:false});totalTS+=T.tTS[fi]*w}
   const avgTS=(T.tTS[0]+T.tTS[1]+T.tTS[2]+T.hTS[0]+T.hTS[1]+T.hTS[2])/6;
   const bTS4=avgTS*0.5*4;
-  parts.push({label:'阵地掩体',ts:bTS4,def:1e9,bunker:true});totalTS+=bTS4;
+  parts.push({label:`${terKey==='hq'?'总部':'阵地'}掩体`,ts:bTS4,def:1e9,bunker:true});totalTS+=bTS4;
  }else{
   for(const [fi,w] of wf){parts.push({label:`炮塔${names[fi]}`,ts:T.tTS[fi]*w,def:T.tDef[fi],bunker:false});totalTS+=T.tTS[fi]*w}
   for(const [fi,w] of wf){parts.push({label:`车体${names[fi]}`,ts:T.hTS[fi]*w,def:T.hDef[fi],bunker:false});totalTS+=T.hTS[fi]*w}
@@ -43,7 +43,7 @@ function shot(a,t,at=a.at,face=a.face){
   pkTotal+=pt.prob*pt.pk;
  }
  const pk=Math.round(pkTotal*100),killPct=Math.round(hit/100*pkTotal*100);
- return{d,df,tf,totalTS,area,V,base,skill,am,hit,nomPen,loPen:Math.round(loPen),hiPen:Math.round(hiPen),pk,killPct,ev:hit/100*pkTotal,parts,inBunker:terKey==='bunker',o:Math.round(o)};
+ return{d,df,tf,totalTS,area,V,base,skill,am,hit,nomPen,loPen:Math.round(loPen),hiPen:Math.round(hiPen),pk,killPct,ev:hit/100*pkTotal,parts,inBunker:terKey==='bunker'||terKey==='hq',o:Math.round(o)};
 }
 const targetsOf=u=>alive(1-u.side).filter(t=>teamSees(u.side,t.at)).map(t=>({t,s:shot(u,t)})).filter(x=>x.s&&x.s.hit>0);
 const bestTarget=u=>targetsOf(u).reduce((a,x)=>{const v=x.s.ev+x.s.hit/2000;return!a||v>a.v?{...x,v}:a},null);

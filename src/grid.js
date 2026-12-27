@@ -37,12 +37,12 @@ function lineCells(a,b,e=1e-4){
  }
  return out;
 }
-/* 视线：建筑/岩山挡身后全部；森林/房屋/总部/阵地遮挡身后 3 格；紧邻射手第 1 格不挡射手自己 */
+/* 视线：建筑/岩山挡身后全部；森林/房屋遮身后3格、阵地4格、总部5格；紧邻射手第 1 格不挡射手自己 */
 function los(a,b){
  return[1e-4,-1e-4].some(e=>lineCells(a,b,e).every(h=>{
   const t=map[h],y=TER[t].y;
   if(adj(a,h)&&(t==='house'||t==='bldg'||t==='forest'||t==='bunker'||t==='hq'))return true;
-  return y!==0&&!(y===3&&dist(h,b)<=3);
+  return y!==0&&!(y>=3&&dist(h,b)<=y);
  }));
 }
 const sees=(u,at,face,h)=>{const d=dist(at,h);return d<=10&&(d<=2.2||offAngle(at,h,face)<=TANKS[u.type].view/2+.1)&&los(at,h)};

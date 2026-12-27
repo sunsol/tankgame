@@ -2,28 +2,31 @@
 /**
  * ================ 1. 地形表与全部 39 款坦克数据表 ================
  * TER:
- *   c     = 移动耗费 × 2（99=不可通行；荒地/阵地/沙漠 移动=2 -> c=4）
- *   y     = 视线：0 完全阻挡；3 遮挡身后 3 格；1 通透
- *   cover = 目标受弹值地形系数（总部/灌木/森林/房屋 = 0.25；岩山/建筑 = 0；阵地单独按半TS计算）
+ *   c     = 移动耗费 × 2（99=不可通行；荒地/阵地/沙漠 移动=2 -> c=4；湿地 移动=4 -> c=8；泥地 移动=3 -> c=6）
+ *   y     = 视线：0 完全阻挡；>=3 遮挡身后 y 格（森林/房屋 3、阵地 4、总部 5）；1 通透
+ *   cover = 目标受弹值地形系数（灌木=0.5；房屋=0.33；岩山/建筑/森林 = 0；阵地/总部按掩体半TS计算）
  */
 const TER={
  road:  {n:'道路',c:1, y:1,f:'#c2ab7c',cover:1},
  plain: {n:'平地',c:2, y:1,f:'#c2ab7c',cover:1},
- grass: {n:'灌木',c:2, y:1,f:'#a9ab68',cover:.25},
+ grass: {n:'灌木',c:2, y:1,f:'#a9ab68',cover:.5},
  waste: {n:'荒地',c:4, y:1,f:'#b09a76',cover:1},
  desert:{n:'沙漠',c:4, y:1,f:'#d6b772',cover:1},
- forest:{n:'森林',c:6, y:3,f:'#8d9455',cover:.25},
+ forest:{n:'森林',c:99,y:3,f:'#8d9455',cover:0},
  water: {n:'水',  c:99,y:1,f:'#5d8f9e',cover:1},
+ ocean: {n:'海洋',c:99,y:1,f:'#3d6f9e',cover:1},
+ wetland:{n:'湿地',c:8,y:1,f:'#7fa08a',cover:1},
+ mud:   {n:'泥地',c:6, y:1,f:'#8a6a4a',cover:1},
  bridge:{n:'桥梁',c:2, y:1,f:'#5d8f9e',cover:1},
  mount: {n:'山',  c:99,y:0,f:'#8d7552',cover:0},
- house: {n:'房屋',c:2, y:3,f:'#b9a478',cover:.25},
+ house: {n:'房屋',c:2, y:3,f:'#b9a478',cover:.33},
  bldg:  {n:'建筑',c:99,y:0,f:'#b2a38a',cover:0},
- bunker:{n:'阵地',c:4, y:3,f:'#b09a76',cover:1},
- hq:    {n:'总部',c:2, y:3,f:'#c2ab7c',cover:.25}
+ bunker:{n:'阵地',c:4, y:4,f:'#b09a76',cover:1},
+ hq:    {n:'总部',c:2, y:5,f:'#c2ab7c',cover:1}
 };
 /* 房屋与建筑代码对调：原建筑 'n' -> 房屋(house)，原房屋 'h' -> 建筑(bldg) */
-const CODE={road:'r',plain:'p',grass:'g',waste:'w',desert:'d',forest:'f',water:'a',bridge:'b',mount:'m',house:'n',bldg:'h',bunker:'k',hq:'q'};
-const DECODE={...Object.fromEntries(Object.entries(CODE).map(([k,v])=>[v,k])),s:'plain'}; // 旧湿地 s 兼容转为平地
+const CODE={road:'r',plain:'p',grass:'g',waste:'w',desert:'d',forest:'f',water:'a',bridge:'b',mount:'m',house:'n',bldg:'h',bunker:'k',hq:'q',ocean:'o',wetland:'s',mud:'u'};
+const DECODE={...Object.fromEntries(Object.entries(CODE).map(([k,v])=>[v,k]))}; // s=湿地(恢复语义, 不再兼容映射为平地; 现有 maps.json 无 s 格)
 
 /* 完整 CSV 数据：39 款坦克 [名称,国籍,车种,炮塔,速度,穿深200/400/800/1200/1600,炮塔TS正侧后,炮塔DEF正侧后,车体TS正侧后,车体DEF正侧后,音效] */
 const RAW_TANKS=[
