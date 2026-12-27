@@ -11,6 +11,6 @@
 # 当前实现（PC 先行，静态多文件）
 入口 index.html，用本地静态服务器打开（如 python3 -m http.server 8765 后访问 /index.html）。
 代码在 styles/main.css 与 src/*.js（按原单文件编号分区拆分，加载顺序见 index.html）；
-12 张地图由 map.zip 经 tools/bin2json.py 生成 maps.json（46 个变体条目）。
+12 张地图存于 maps.json（46 个变体条目），data/maps.json 为同份副本，含地名字段 place。
 原单文件备份在 legacy/game-legacy.html。详细已拍板规则与队员/战役/声效规划见 PLAN.md，
 战斗数值规则见 doc.txt。手机布局暂缓，先跑通 PC 页面。

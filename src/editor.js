@@ -13,7 +13,7 @@ $('etype').value=DEFAULT_ENEMY_TANK;$('mepick').value='4号D型';
 
 const TOOLS={point:'点刷',area:'面刷',line:'线刷',zone:'布阵区'};
 const HINT={point:'点或拖动逐格画。再点“点刷”切换 1 格 / 3×3。右键平移。',area:'拖框涂成所选地形。',line:'拖线画道路或水路，交叉自动变桥。',enemy:'点空格放敌军，点已有敌军转 45°，橡皮模式下删除。',zone:'拖框划出我方布阵区。'};
-const ed={tool:'point',terr:'plain',size:0,erase:false,face:2,hist:[],enemies:[],name:'我的地图',me:['4号D型','4号D型','3号G型','3号突击炮E型']};
+const ed={tool:'point',terr:'plain',size:0,erase:false,face:2,hist:[],enemies:[],name:'我的地图',place:'',me:['4号D型','4号D型','3号G型','3号突击炮E型']};
 let stroke=null,memMaps={};
 function loadMaps(){try{return{...JSON.parse(localStorage.getItem('shahai-maps')||'{}'),...memMaps}}catch(e){return{...memMaps}}}
 function storeMaps(all){memMaps=all;try{localStorage.setItem('shahai-maps',JSON.stringify(all));return true}catch(e){return false}}
@@ -21,7 +21,7 @@ function fillMissions(){
  const all=loadMaps(),names=Object.keys(all).sort(),sm=$('mission');sm.textContent='';
  const groups=new Map();
  for(const n of names){
-  const m=/^(\d{3})\./.exec(n);const gName=m?`地图 ${m[1]}`:'自定义地图';
+  const m=/^(\d{3})\./.exec(n);const gName=m?`地图 ${m[1]}${all[n]?.place?' · '+all[n].place:''}`:'自定义地图';
   if(!groups.has(gName))groups.set(gName,[]);groups.get(gName).push(n);
  }
  for(const [gn,list] of groups){
@@ -32,7 +32,7 @@ function fillMissions(){
  sm.value=mission||'';
  const el=$('elist');el.textContent='';el.add(new Option('打开已存地图…',''));el.add(new Option('新建空白图','+'));for(const n of names)el.add(new Option(n,n));
 }
-const dump=()=>({name:ed.name,w:COLS,h:ROWS,cells:map.map(t=>CODE[t]||'p').join(''),links:map.links,enemies:ed.enemies.map(e=>({t:resolveEnemyTank(e.t),at:e.at,face:e.face,orders:e.orders||[]})),zone:[...zone],me:[...ed.me]});
+const dump=()=>({name:ed.name,place:ed.place||undefined,w:COLS,h:ROWS,cells:map.map(t=>CODE[t]||'p').join(''),links:map.links,enemies:ed.enemies.map(e=>({t:resolveEnemyTank(e.t),at:e.at,face:e.face,orders:e.orders||[]})),zone:[...zone],me:[...ed.me]});
 function checkDef(d){
  const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
  if(!d||!int(d.w,10,64)||!int(d.h,10,64)||typeof d.cells!=='string'||d.cells.length!==d.w*d.h||![...d.cells].every(c=>Object.hasOwn(DECODE,c)))return null;
@@ -42,8 +42,9 @@ function checkDef(d){
   .map(e=>({t:resolveEnemyTank(e.t??e.type),at:e.at,face:e.face,orders:(Array.isArray(e.orders)?e.orders:[])
    .filter(o=>o&&[o.x,o.y,o.cx,o.cy].every(Number.isInteger))
    .map(o=>({x:o.x,y:o.y,cx:o.cx,cy:o.cy,radius:Number.isInteger(o.radius)?o.radius:0,turns:Number.isInteger(o.turns)?o.turns:0}))}));
+ const txt=v=>typeof v==='string'?v.replace(/[<>&"']/g,'').trim().slice(0,20):'';
  return{
-  name,w:d.w,h:d.h,cells:d.cells,hq:(cell(d.hq)?d.hq:null),eskill:(Number.isInteger(d.eskill)?Math.max(0,Math.min(100,d.eskill)):null),
+  name,place:txt(d.place)||null,w:d.w,h:d.h,cells:d.cells,hq:(cell(d.hq)?d.hq:null),eskill:(Number.isInteger(d.eskill)?Math.max(0,Math.min(100,d.eskill)):null),
   links:(Array.isArray(d.links)?d.links:[]).filter(l=>Array.isArray(l)&&cell(l[0])&&cell(l[1])).map(l=>[l[0],l[1]]),
   enemies,
   zone:(Array.isArray(d.zone)?d.zone:[]).filter(cell),
@@ -61,7 +62,7 @@ function openDef(d){
  map.links=d.links?.length?d.links.map(l=>[...l]):rebuildLinks(map,d.w,d.h);
  zone=new Set(d.zone);hqIdx=Number.isInteger(d.hq)&&d.hq>=0&&d.hq<d.w*d.h?d.hq:[...d.cells].indexOf('q');ed.enemies=d.enemies.map(e=>({t:resolveEnemyTank(e.t),at:e.at,face:e.face,orders:(e.orders||[]).map(o=>({...o}))}));
  ed.me=d.me?.length?[...d.me]:(d.zone.length&&d.enemies.length?defaultMeSquad(d.name):[]);
- ed.name=d.name;ed.hist=[];clearCaches();syncUnits();syncFields();cam.z=Math.max(Math.min(W/WW,H/WH),Math.min(20,cam.z));clamp();
+ ed.name=d.name;ed.place=d.place||'';ed.hist=[];clearCaches();syncUnits();syncFields();cam.z=Math.max(Math.min(W/WW,H/WH),Math.min(20,cam.z));clamp();
 }
 function blank(w,h){return{name:'我的地图',w,h,cells:'p'.repeat(w*h),links:[],enemies:[],zone:[],me:['4号D型','4号D型','3号G型','3号突击炮E型']}}
 function syncFields(){$('mname').value=ed.name;$('mw').value=COLS;$('mh').value=ROWS;renderMeList()}
