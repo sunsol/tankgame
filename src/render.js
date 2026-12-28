@@ -182,20 +182,24 @@ function tank(u){
  else if(phase==='fire'){if(!foe&&firePlan.has(u)){body='#2f5fd0';top='#6f9be8'}else if(fireGray.has(u)){body='#8f8f87';top='#bcbcb4'}} // 已规划开火: 蓝(仅我方); 不能开火: 灰
  if(sel.has(u)){g.strokeStyle='#fffbe0';g.lineWidth=.07;g.strokeRect(-.46,-.46,.92,.92)}
  g.save();g.globalAlpha=phase==='fire'&&u.fired?.62:1;
- g.rotate(u.drawFace!==null&&u.drawFace!==undefined?u.drawFace:u.face*Math.PI/4);
+ const hullAng=u.drawFace!==null&&u.drawFace!==undefined?u.drawFace:u.face*Math.PI/4;
+ g.rotate(hullAng);
  const k=(T.cls==='重坦克'?1.12:T.cls==='轻坦克'?.82:.96)*.6,L=1.2*k,Wd=.9*k;
  const bLen=T.sfx>=2?.62:T.sfx>=1?.5:.42;
+ const turretAng=T.fixed?hullAng:(u.drawTurret!=null?u.drawTurret:(u.drawFace==null&&u.turretAng!=null?u.turretAng:hullAng)); // 炮塔朝向: 转塔动画/静止保持瞄准角, 移动中随车头
+ const drawTurretBarrel=()=>{
+  g.save();g.rotate(turretAng-hullAng);
+  g.fillStyle=dark;g.fillRect(0,-.045*(T.sfx>=2?1.2:1),bLen,.09*(T.sfx>=2?1.2:1));
+  if(T.fixed){g.fillStyle=top;g.fillRect(-L*.32,-Wd*.24,L*.52,Wd*.48)}
+  else{g.fillStyle=top;g.beginPath();g.arc(-.03,0,.28*k,0,7);g.fill();if(T.cls==='重坦克'){g.fillStyle=dark;g.fillRect(bLen-.06,-.07,.09,.14)}}
+  g.restore();
+ };
  if(map[u.at]==='bunker'||map[u.at]==='hq'||map[u.at]==='house'){ // 在阵地/总部/房屋内只露炮塔与炮管
-  g.fillStyle=top;
-  if(T.fixed)g.fillRect(-L*.32,-Wd*.24,L*.52,Wd*.48);
-  else{g.beginPath();g.arc(-.03,0,.28*k,0,7);g.fill();if(T.cls==='重坦克'){g.fillStyle=dark;g.fillRect(bLen-.06,-.07,.09,.14)}}
-  g.fillStyle=dark;g.fillRect(0,-.045*(T.sfx>=2?1.2:1),bLen,.09*(T.sfx>=2?1.2:1));g.restore();g.restore();return;
+  drawTurretBarrel();g.restore();g.restore();return;
  }
  g.fillStyle=dark;g.fillRect(-L/2,-Wd/2,L,Wd*.29);g.fillRect(-L/2,Wd*.21,L,Wd*.29);
  g.fillStyle=body;g.fillRect(-L*.46,-Wd*.3,L*.92,Wd*.6);
- g.fillStyle=dark;g.fillRect(0,-.045*(T.sfx>=2?1.2:1),bLen,.09*(T.sfx>=2?1.2:1));
- if(T.fixed){g.fillStyle=top;g.fillRect(-L*.32,-Wd*.24,L*.52,Wd*.48)}
- else{g.fillStyle=top;g.beginPath();g.arc(-.03,0,.28*k,0,7);g.fill();if(T.cls==='重坦克'){g.fillStyle=dark;g.fillRect(bLen-.06,-.07,.09,.14)}}
+ drawTurretBarrel();
  g.restore();g.restore();
 }
 function frame(){

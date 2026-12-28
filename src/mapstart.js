@@ -34,7 +34,7 @@ async function loadMapFiles(files,target){
 
 const emptyFx=()=>{fx=[];known=[null,null];pending=hover=shooter=drag=null;busy=false;over=null;turn=1;wpMode=false;blockWarnings=[];blockedUnits=new Map();clearCaches()};
 /* 构造单位：hp=1（击穿即毁），skill 默认 50，cmdr 仅我方用于记录阵亡/负伤 */
-const mkUnit=(t,s,at,face,n)=>({type:t,side:s,at,hp:1,skill:50,ag:50,st:50,tp:0,cmdr:'正常',face,mode:'stop',prevMode:'stop',order:null,planned:false,goals:[],goalMode:null,fired:false,draw:null,drawFace:null,name:(s?'敌':'')+t+(n>1?n:'')});
+const mkUnit=(t,s,at,face,n)=>({type:t,side:s,at,hp:1,skill:50,ag:50,st:50,tp:0,cmdr:'正常',face,turretAng:null,drawTurret:null,mode:'stop',prevMode:'stop',order:null,planned:false,goals:[],goalMode:null,fired:false,draw:null,drawFace:null,name:(s?'敌':'')+t+(n>1?n:'')});
 let zone=new Set(),custom=null;
 function zoneCenter(){const z=[...zone];if(!z.length)return idx(COLS>>1,ROWS>>1);const x=z.reduce((a,i)=>a+col(i),0)/z.length,y=z.reduce((a,i)=>a+row(i),0)/z.length;return idx(Math.round(x),Math.round(y))}
 function nearestFree(at){
@@ -94,7 +94,7 @@ function deploy(h){
 function rotateSelectedDeploy(){
  if(phase!=='deploy'||busy||over)return;
  const list=[...sel].filter(u=>u.hp&&!u.side);if(!list.length){msg='先选一辆车。';return ui()}
- for(const u of list)u.face=(u.face+1)&7;
+ for(const u of list){u.face=(u.face+1)&7;u.turretAng=null;u.drawTurret=null;}
  clearCaches();refresh();msg=`已顺时针旋转 45°（当前 ${list.length===1?FACE_ARROW[list[0].face]:'已同步旋转'}）。`;ui();
 }
 

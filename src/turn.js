@@ -55,7 +55,7 @@ async function execute(){
  for(const tr of turners)tr.u.drawFace=null;
  for(const u of units){
   if(u.order?.mode==='turn')u.face=u.order.face;
-  u.order=null;u.planned=false;u.draw=null;u.drawFace=null;
+  u.order=null;u.planned=false;u.draw=null;u.drawFace=null;u.turretAng=null;u.drawTurret=null;
   u.lastSquad=u.bump?u.squad?.id:null;
   if(u.bump){u.goals=[];u.squad=null}
   else if(u.goals?.length){for(const k of movers.find(m=>m.u===u)?.keys||[])if(k.at===u.goals[0])u.goals.shift()}
@@ -115,6 +115,23 @@ async function fire(a,t){
  const my=gen,s=shot(a,t);a.fired=true;lastSide=a.side;if(!s)return;
  const from=POS[a.at],to=POS[t.at];
  focus(t.at);await wait(120);
+ if(!TANKS[a.type].fixed){ // 旋转炮塔开火前转到目标方向(固定炮炮管随车头不变)
+  const tAng=Math.atan2(row(t.at)-row(a.at),col(t.at)-col(a.at));
+  const sAng=a.drawTurret??a.turretAng??a.face*Math.PI/4;
+  let dd=tAng-sAng;while(dd>Math.PI)dd-=2*Math.PI;while(dd<-Math.PI)dd+=2*Math.PI;
+  const dur=reduce?0:Math.round(Math.min(650,Math.max(160,Math.abs(dd)*220)));
+  if(dur>0&&Math.abs(dd)>0.001){
+   const ft0=performance.now();
+   while(my===gen){
+    const k=Math.min(1,(performance.now()-ft0)/dur),e=1-Math.pow(1-k,3);
+    a.drawTurret=sAng+dd*e;
+    if(k>=1)break;
+    await wait(16);
+   }
+   if(my!==gen)return;
+  }
+  a.turretAng=tAng;a.drawTurret=null;
+ }
  bubbleSay(a,pickSay(SAY.shoot)); // 射击方气泡
  playSfx(TANKS[a.type].sfx); // 三种炮声按车型 sfx: 0轻炮/1中炮/2重炮
  const hit=Math.random()*100<s.hit;
