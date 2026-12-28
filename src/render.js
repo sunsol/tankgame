@@ -69,9 +69,8 @@ function drawUnitRangeCells(u,face){
   for(let rr=r0;rr<=r1;rr++)for(let cc=c0;cc<=c1;cc++){
    const h=idx(cc,rr);if(h===u.at)continue;
    const d=dist(u.at,h);if(d>Math.max(10,A.rg+.01))continue;
-   if(!los(u.at,h))continue;
-   const inFire=d<=A.rg+.01&&offAngle(u.at,h,face)<=A.fire/2+.1;
-   const inVis=d<=10&&(d<=2.2||offAngle(u.at,h,face)<=A.view/2+.1);
+   const inFire=d<=A.rg+.01&&offAngle(u.at,h,face)<=A.fire/2+.1&&shotLOS(u.at,h);
+   const inVis=sees(u,u.at,face,h);
    if(inFire)fireC.push(h);else if(inVis)visC.push(h);
   }
   rangeCache={key,vis:visC,fire:fireC};

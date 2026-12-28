@@ -17,7 +17,7 @@ function aiPlan(u,taken){
    if(nearest){
     let top=0,danger=0;
     for(const t of foes){const x=shot(u,t,h,face);if(x)top=Math.max(top,x.ev);
-     if(dist(h,t.at)<=TANKS[t.type].rg+.01&&los(t.at,h)){const o=offAngle(h,t.at,face);danger+=o<=60?.5:o<=120?1.2:1.8}}
+     if(dist(h,t.at)<=TANKS[t.type].rg+.01&&shotLOS(t.at,h)){const o=offAngle(h,t.at,face);danger+=o<=60?.5:o<=120?1.2:1.8}}
     const coverBonus=map[h]==='bunker'?10:['forest','house','hq','grass'].includes(map[h])?7:0;
     s+=top*80-danger*(u.side?5:8)+coverBonus;
     if(!top)s-=f[h]*.3;

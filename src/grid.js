@@ -37,15 +37,38 @@ function lineCells(a,b,e=1e-4){
  }
  return out;
 }
-/* 视线：建筑/岩山挡身后全部；森林/房屋遮身后3格、阵地4格、总部5格；紧邻射手第 1 格不挡射手自己 */
+/* 侦察视野 LOS：只由完全阻挡地形决定；地形距离惩罚由 visionPenalty() 单独计算。 */
 function los(a,b){
+ return[1e-4,-1e-4].some(e=>lineCells(a,b,e).every(h=>TER[map[h]].y!==0));
+}
+/* 开火射线沿用原有遮挡判定，避免本次视野规则修正改变战斗规则。 */
+function shotLOS(a,b){
  return[1e-4,-1e-4].some(e=>lineCells(a,b,e).every(h=>{
   const t=map[h],y=TER[t].y;
   if(adj(a,h)&&(t==='house'||t==='bldg'||t==='forest'||t==='bunker'||t==='hq'))return true;
   return y!==0&&!(y>=3&&dist(h,b)<=y);
  }));
 }
-const sees=(u,at,face,h)=>{const d=dist(at,h);return d<=10&&(d<=2.2||offAngle(at,h,face)<=TANKS[u.type].view/2+.1)&&los(at,h)};
+/* 返回沿侦察射线经过的地形遮挡惩罚。起点不计，目标格计入（坦克躲在房屋/阵地/总部内也要承担该地形的视野惩罚）。
+   两条微偏移射线都可用时取惩罚较小的一条，与 LOS 的“任一侧通畅即可”规则一致。 */
+function visionPenalty(a,b){
+ if(a===b)return 0;
+ let best=Infinity;
+ for(const e of[1e-4,-1e-4]){
+  const cells=lineCells(a,b,e);
+  if(cells.some(h=>TER[map[h]].y===0))continue;
+  let penalty=0;
+  for(const h of cells){const y=TER[map[h]].y;if(y>=3)penalty+=y;}
+  const targetY=TER[map[b]].y;
+  if(targetY>=3)penalty+=targetY;
+  if(penalty<best)best=penalty;
+ }
+ return best;
+}
+const sees=(u,at,face,h)=>{
+ const d=dist(at,h),penalty=visionPenalty(at,h);
+ return d<=10&&d+penalty<=10&&(d<=2.2||offAngle(at,h,face)<=TANKS[u.type].view/2+.1)&&Number.isFinite(penalty);
+};
 const alive=s=>units.filter(u=>u.hp>0&&u.side===s);
 const unitAt=i=>units.find(u=>u.at===i);
 const teamSees=(s,h)=>alive(s).some(u=>sees(u,u.at,u.face,h));

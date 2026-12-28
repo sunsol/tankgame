@@ -17,7 +17,7 @@ function faceWeights(angleDeg){
 function shot(a,t,at=a.at,face=a.face){
  const rawD=dist(at,t.at),A=TANKS[a.type],T=TANKS[t.type];
  if(!A||!T)return null;
- if(rawD>A.rg+.01||offAngle(at,t.at,face)>A.fire/2+.1||!los(at,t.at))return null;
+ if(rawD>A.rg+.01||offAngle(at,t.at,face)>A.fire/2+.1||!shotLOS(at,t.at))return null;
  const d=Math.round(rawD*10)/10,dInt=Math.floor(rawD+.001),df=distFactor(dInt);
  const terKey=map[t.at],ter=TER[terKey],o=offAngle(t.at,at,t.face),wf=faceWeights(o);
  const names=['正面','侧面','背面'],parts=[];let totalTS=0;
