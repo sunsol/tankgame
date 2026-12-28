@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>/* 独立打开基础样式 */ body{margin:0} [hidden]{display:none!important}</style>
-<link rel="stylesheet" href="styles/main.css">
+<link rel="stylesheet" href="styles/main.css?v=5">
 <title>沙海装甲</title>
 <meta name="claude:search" content="沙海装甲：64×64 正方形网格沙漠坦克回合制战棋。内置钢铁骑士2全39款坦克真实穿深/TS/DEFENCE数据，车速按6=1格换算，统一使用JSON地图格式（敌人缺省为丘吉尔III），支持TS受弹值命中、部位击穿一发摧毁、车长负伤/阵亡。">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -15,7 +15,7 @@
 
 <body>
 <div class="wrap">
-<header><h1>沙海装甲</h1><span id="status"></span></header>
+<header><h1>沙海装甲 <small style="font-size:12px;opacity:.6">v5</small></h1><span id="status"></span></header>
 <div id="board"><canvas id="cv" aria-label="战场地图"></canvas><div id="info" role="status" aria-live="polite"></div><button id="go">执行移动</button></div>
 <aside>
 <div id="game">
@@ -59,21 +59,21 @@
 </aside>
 <input id="mapfile" type="file" accept=".json" multiple hidden>
 </div>
-<script src="src/globals.js"></script>
-<script src="src/audio.js"></script>
-<script src="src/data.js"></script>
-<script src="src/grid.js"></script>
-<script src="src/links.js"></script>
-<script src="src/mapstart.js"></script>
-<script src="src/movement.js"></script>
-<script src="src/combat.js"></script>
-<script src="src/dialogue.js"></script>
-<script src="src/ai.js"></script>
-<script src="src/turn.js"></script>
-<script src="src/ui.js"></script>
-<script src="src/render.js"></script>
-<script src="src/input.js"></script>
-<script src="src/editor.js"></script>
-<script src="src/boot.js"></script>
+<script src="src/globals.js?v=5"></script>
+<script src="src/audio.js?v=5"></script>
+<script src="src/data.js?v=5"></script>
+<script src="src/grid.js?v=5"></script>
+<script src="src/links.js?v=5"></script>
+<script src="src/mapstart.js?v=5"></script>
+<script src="src/movement.js?v=5"></script>
+<script src="src/combat.js?v=5"></script>
+<script src="src/dialogue.js?v=5"></script>
+<script src="src/ai.js?v=5"></script>
+<script src="src/turn.js?v=5"></script>
+<script src="src/ui.js?v=5"></script>
+<script src="src/render.js?v=5"></script>
+<script src="src/input.js?v=5"></script>
+<script src="src/editor.js?v=5"></script>
+<script src="src/boot.js?v=5"></script>
 </body>
 </html>

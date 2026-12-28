@@ -5,8 +5,14 @@
 function setWpBtn(){$('wp').classList.toggle('on',wpMode);$('wp').setAttribute('aria-pressed',wpMode)}
 function ensureValidMode(){
  const list=[...sel].filter(u=>u.hp&&!u.side);if(!list.length)return;
- if(list.some(u=>canShift(u.prevMode,mode)))return;
- const alt=['normal','slow','stop','rev','turn','fast'].find(m=>list.some(u=>canShift(u.prevMode,m)));if(alt)mode=alt;
+ if(list.length>1){
+  if(!list.some(u=>canShift(u.prevMode,'normal')||canShift(u.prevMode,'slow')))mode='stop';
+  else if(!(groupStyle==='gather'&&SPEED_LADDER.includes(mode)))mode='normal';
+  return;
+ }
+ const okMode=m=>list.some(u=>canShift(u.prevMode,m));
+ if(okMode(mode))return;
+ const alt=['normal','slow','stop','rev','turn','fast'].find(okMode);if(alt)mode=alt;
 }
 function setMode(m){
  if(phase==='deploy'){
@@ -16,11 +22,17 @@ function setMode(m){
  }
  if(busy||over||phase!=='plan')return;
  const list=[...sel].filter(u=>u.hp&&!u.side);
+ if(list.length>1&&!['stop','turn'].includes(m)){
+  if(m==='rev'||m==='fast')msg=`多选时不能使用“${MODES[m].n}”。`;
+  else if(groupStyle==='form')msg='“阵型”移动不能选速度；要设定速度请切换到“集中”。';
+  else{mode=m;pending=null;reachCache.key='';msg=`集中：最高速度设为“${MODES[m].n}”，各车为避免互堵可能用更低速度。`}
+  return ui();
+ }
  if(list.length&&!list.some(u=>canShift(u.prevMode,m))){msg=shiftReason(list[0].prevMode,m);return ui()}
  mode=m;reachCache.key='';
  if(m==='stop'){
   const ok=list.filter(u=>canShift(u.prevMode,'stop')),skip=list.length-ok.length;
-  for(const u of ok){u.order={mode:'stop'};u.goals=[];u.planned=true}
+  for(const u of ok){u.order={mode:'stop'};u.goals=[];u.squad=null;u.gather=null;u.planned=true}
   predictFriendlyBlocks();
   msg=`${ok.length} 辆车已设为停止（停止射击不减命中）。`+(skip?`（${skip} 辆上回合快速，无法直接停止）`:'')+blockWarningHTML();
  }else if(m==='turn'){msg='点地图一个方向，选中的车原地转向（转向射击不减命中）。'}
@@ -31,11 +43,18 @@ function setMode(m){
  pending=null;ui();
 }
 for(const [i,k] of MODE_ORDER.entries()){const b=document.createElement('button');b.dataset.m=k;b.textContent=MODES[k].n;b.onclick=()=>setMode(k);$('modes').appendChild(b)}
+/* 多选专用的两个移动方式 */
+const GROUP_STYLES={form:['阵型','保持相对位置，全队以最慢者的速度移动（常速，不行则慢速）'],gather:['集中','各车分散到目标点周围 5×5 内（位置不够时 7×7），各自规划；可选常速/慢速作为最高速度']};
+function setGroupStyle(k){
+ if(busy||over||phase!=='plan'||[...sel].filter(u=>u.hp&&!u.side).length<2)return;
+ groupStyle=k;mode='normal';pending=null;reachCache.key='';msg=`${GROUP_STYLES[k][0]}：${GROUP_STYLES[k][1]}。`;ui();
+}
+for(const [k,[n,tip]] of Object.entries(GROUP_STYLES)){const b=document.createElement('button');b.dataset.g=k;b.textContent=n;b.title=tip;b.hidden=true;b.onclick=()=>setGroupStyle(k);$('modes').appendChild(b)}
 function orderText(u){
  if(phase==='deploy')return`${TANKS[u.type].fixed?'固定炮±33°':'旋转炮'} · 朝${FACE_ARROW[u.face]}`;
  if(phase==='fire')return u.fired?'已开火':!u.side&&firePlan.has(u)?`→${firePlan.get(u).name}`:`${MODES[u.mode].n} · 未分配`;
  const wTag=blockedUnits.has(u)?' <span class="warn">⚠受阻</span>':'';
- if(!u.planned||!u.order)return`待令 · 上:${MODES[u.prevMode].n}${wTag}`;
+ if(!u.planned||!u.order)return`待令 · 上:${prevLabel(u.prevMode)}${wTag}`;
  if(u.order.mode==='stop')return`已设停止${wTag}`;
  if(u.order.mode==='turn')return`转向 ${FACE_ARROW[u.order.face]}${wTag}`;
  const turns=u.order.plan?.length||1,steps=u.order.path?u.order.path.length-1:0;
@@ -68,7 +87,7 @@ function describe(h){
   }
   const uw=phase==='plan'?blockedUnits.get(u):null;
   const uwTag=uw?`<br><span style="color:#ffd45c">⚠ 预测将被 ${uw.blocker.name} 堵住</span>`:'';
-  const prevStr=phase==='plan'&&!u.side?`　上回合:${MODES[u.prevMode].n}`:'';
+  const prevStr=phase==='plan'&&!u.side?`　上回合:${prevLabel(u.prevMode)}`:'';
   return`<b>${u.name}</b> [${T.nation}·${T.cls}·${T.fixed?'固定炮±33°':'旋转炮'}] ${FACE_ARROW[u.face]}<br>`+
    `速 ${T.spd}(快${T.fast}格) · 炮塔甲 ${T.tDef.join('/')} · 车体甲 ${T.hDef.join('/')}<br>`+
    `穿深 ${T.pen[0]}/${T.pen[2]}/${T.pen[4]}(200/800/1600m)${prevStr}${uwTag}${zTag}`;
@@ -80,12 +99,14 @@ function ui(){
  $('status').textContent=`第 ${turn} 回合 · ${COLS}×${ROWS} · ${{plan:'移动阶段',fire:fireRunning?'开火执行':'开火规划',deploy:'布阵'}[phase]} · 我方 ${alive(0).length} · 敌方 ${alive(1).length}`+(blockWarnings.length?` · ⚠互堵${blockWarnings.length}`:'');
  $('info').innerHTML=msg;
  const list=[...sel].filter(u=>u.hp&&!u.side);
+ const multi=phase!=='deploy'&&list.length>1;
  for(const b of $('modes').children){
-  const m=b.dataset.m;
+  const m=b.dataset.m,gs=b.dataset.g;
+  if(gs){b.hidden=!multi;b.disabled=busy||!!over||phase!=='plan';b.classList.toggle('on',phase==='plan'&&!['stop','turn'].includes(mode)&&gs===groupStyle);continue}
   if(phase==='deploy'){b.disabled=busy||!!over||!['turn','stop'].includes(m);b.title=m==='turn'?'点非我方格定朝向，点我方坦克切选（按 R 转 45°）':'点蓝色布阵区放置'}
-  else if(phase==='plan'){const ok=!list.length||list.some(u=>canShift(u.prevMode,m));b.disabled=busy||!!over||!ok;b.title=ok?`快捷键 ${MODE_ORDER.indexOf(m)+1}`:shiftReason(list[0].prevMode,m)}
+  else if(phase==='plan'){const speed=multi&&!['stop','turn'].includes(m),locked=speed&&(m==='rev'||m==='fast'||groupStyle==='form'),ok=!locked&&((speed&&!locked)||!list.length||list.some(u=>canShift(u.prevMode,m)));b.disabled=busy||!!over||!ok;b.title=ok?`快捷键 ${MODE_ORDER.indexOf(m)+1}`:locked?(m==='rev'||m==='fast'?`多选时不能用“${MODES[m].n}”`:'阵型移动不能选速度'):speed?`集中时的最高速度（${MODE_ORDER.indexOf(m)+1}）`:shiftReason(list[0].prevMode,m)}
   else{b.disabled=true;b.title=''}
-  b.classList.toggle('on',phase!=='fire'&&m===mode);
+  b.classList.toggle('on',phase!=='fire'&&m===mode&&!(multi&&groupStyle==='form'&&m==='normal'));
  }
  $('wp').disabled=busy||!!over||phase!=='plan';
  $('box').disabled=busy||!!over||phase==='fire'||phase==='edit';
@@ -127,12 +148,19 @@ function tap(h,touch,add){
  if(u&&u.side&&visible(u)&&mode!=='turn'&&!sel.size){msg=describe(h);return ui()}
  const list=[...sel].filter(x=>x.hp);if(!list.length){msg='先选车。';return ui()}
  if(mode==='turn'){const res=orderTurn(list,h);msg=(res.ok?`${res.ok} 辆车将原地转向。`:shiftReason(list[0].prevMode,'turn'))+blockWarningHTML()}
- else if(mode==='stop'){msg='当前是“停止”。先选速度再下路线。'}
+ else if(mode==='stop'){msg=list.length>1?'当前是“停止”。先选“阵型”或“集中”再点目标。':'当前是“停止”。先选速度再下路线。'}
  else{
   const append=wpMode||add;let targets=[h];
   if(append&&list.length===1&&list[0].order?.targets?.length){const prev=list[0].order.targets;targets=prev.at(-1)!==h?[...prev,h]:[...prev]}
-  const res=orderMove(list,targets,mode,{straight:append});
-  if(res.ok){
+  const res=orderMove(list,targets,mode,{straight:append,append});
+  if(res.squad){
+   msg=res.ok?`${res.ok} 辆车保持队形移动（${MODES[res.mode].n}`+(res.maxTurns>1?`，预计 ${res.maxTurns} 回合`:'')+'）。'+squadWarn(res)+blockWarningHTML():res.reason;
+   if(res.ok&&wpMode&&!touch){wpMode=false;setWpBtn()}
+  }else if(res.gather){
+   const names=res.stuck.map(u=>u.name).join('、');
+   msg=(res.ok?`${res.ok} 辆车向目标周围 ${res.size}×${res.size} 集中（最高${MODES[mode].n}；本回合${res.speeds}`+(res.maxTurns>1?`，最远约 ${res.maxTurns} 回合`:'')+'）。':(res.arrived||res.turned||res.outer?'':'本回合没有车能向目标移动。'))+(res.outer?`${res.outer} 辆车因 5×5 内挤不进，停在 7×7 外圈。`:'')+(res.turned?`${res.turned} 辆车先原地转向。`:'')+(res.arrived?`${res.arrived} 辆车已在 ${res.size}×${res.size} 区域内。`:'')+(names?`${names} 按当前最高速度无法朝目标移动。`:'')+(res.skipped?`${res.skipped} 辆车本回合不能使用该速度。`:'')+blockWarningHTML();
+   if(res.ok&&wpMode&&!touch){wpMode=false;setWpBtn()}
+  }else if(res.ok){
    msg=`${res.ok} 辆车已下令（${MODES[mode].n}`+(targets.length>1?`，${targets.length} 个途经点`:'')+(res.maxTurns>1?`，预计 ${res.maxTurns} 回合`:'')+(res.merged?'，已合并为圈1':'')+(res.formation?'，保持队形平移':'')+(res.straight?'，走直线不绕路':'')+'）。'+blockWarningHTML();
    if(wpMode&&!touch){wpMode=false;setWpBtn()}
   }else if(res.skipped===list.length)msg=shiftReason(list[0].prevMode,mode);

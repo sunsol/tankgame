@@ -3,7 +3,7 @@
  * ================ 7. AI（敌军与“参谋代劳”共用） ================
  */
 function aiPlan(u,taken){
- const foes=alive(1-u.side).filter(t=>teamSees(u.side,t.at));u.order=null;u.goals=[];u.planned=false;
+ const foes=alive(1-u.side).filter(t=>teamSees(u.side,t.at));u.order=null;u.goals=[];u.squad=null;u.gather=null;u.planned=false;
  const nearest=foes.length?foes.reduce((a,b)=>dist(u.at,a.at)<dist(u.at,b.at)?a:b):null;
  const goal=nearest?nearest.at:known[u.side]??(u.side?zoneCenter():idx(Math.round(col(u.at)*.6+COLS*.2),Math.min(18,ROWS-1)));
  const f=field(goal);let best=null,bs=-1e9;
@@ -26,7 +26,7 @@ function aiPlan(u,taken){
    if(s>bs){bs=s;best={md,h,e,p}}
   }
  }
- if(!best){u.order={mode:canShift(u.prevMode,'stop')?'stop':(SPEED_ALLOW[u.prevMode]?.[0]||'slow')};u.planned=true;taken.add(u.at);return}
+ if(!best){if(u.prevMode==='fast'){coast(u,taken);return}u.order={mode:'stop'};u.planned=true;taken.add(u.at);return}
  taken.add(best.h);u.planned=true;
  if(best.md==='stop'){
   if(nearest&&!shot(u,nearest)&&offAngle(u.at,nearest.at,u.face)>(TANKS[u.type].fixed?20:45)&&canShift(u.prevMode,'turn'))u.order={mode:'turn',face:headTo(u.at,nearest.at)};
@@ -38,6 +38,6 @@ function aiPlan(u,taken){
 }
 function aiSide(list){
  const taken=new Set();
- list.forEach((u,i)=>{const hold=u.side&&known[1]===null&&turn<4&&i%2===1;if(hold){u.order={mode:'stop'};u.planned=true;taken.add(u.at)}else aiPlan(u,taken)});
+ list.forEach((u,i)=>{const hold=u.side&&known[1]===null&&turn<4&&i%2===1&&canShift(u.prevMode,'stop');if(hold){u.order={mode:'stop'};u.planned=true;taken.add(u.at)}else aiPlan(u,taken)});
 }
 

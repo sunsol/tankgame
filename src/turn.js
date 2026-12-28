@@ -18,6 +18,7 @@ async function execute(){
  if(!alive(0).length||!alive(1).length){msg='当前地图缺少我方或敌方单位，请先在“地图编辑器”中添加。';return ui()}
  const my=gen;busy=true;pending=hover=null;wpMode=false;setWpBtn();blockWarnings=[];blockedUnits=new Map();clearCaches();
  aiSide(alive(1));
+ const stuck=new Set([...coastFastUnits(alive(0)),...alive(1).filter(u=>u.prevMode==='fast'&&!(u.order?.path?.length>1))]);
  const movers=[],turners=[];
  for(const u of units){
   u.fired=false;u.mode=u.hp>0&&u.order?u.order.mode:'stop';u.bump=false;u.draw=null;u.drawFace=null;
@@ -27,6 +28,7 @@ async function execute(){
  const occ=new Map(units.map(u=>[u.at,u]));
  resolveMoves(movers,occ);
  for(const m of movers){if(m.bump){m.u.bump=true;m.u.bumpT=m.bumpT}}
+ for(const u of stuck){u.bump=true;u.bumpT=0;fx.push({k:'txt',at:u.at,v:'受阻',c:'#fff3c4',t0:performance.now(),d:1200,u})}
  msg='双方同时移动…';ui();
  const dur=reduce?100:2200,t0=performance.now();let lastVis=0;
  while(my===gen){
@@ -54,8 +56,9 @@ async function execute(){
  for(const u of units){
   if(u.order?.mode==='turn')u.face=u.order.face;
   u.order=null;u.planned=false;u.draw=null;u.drawFace=null;
-  if(u.bump)u.goals=[];
-  else if(u.goals?.length){while(u.goals.length&&dist(u.at,u.goals[0])<=.5)u.goals.shift()}
+  u.lastSquad=u.bump?u.squad?.id:null;
+  if(u.bump){u.goals=[];u.squad=null}
+  else if(u.goals?.length){for(const k of movers.find(m=>m.u===u)?.keys||[])if(k.at===u.goals[0])u.goals.shift()}
  }
  refresh();if(checkHQWin()){ui();return}busy=false;beginFirePlan();
 }
@@ -161,17 +164,41 @@ async function fire(a,t){
 }
 function endFire(){
  phase='plan';shooter=null;pending=null;busy=false;fireRunning=false;firePlan=new Map();turn++;clearCaches();
- for(const u of units){u.fired=false;u.prevMode=u.bump?'stop':u.mode;u.planned=false;u.order=null}
- refresh();sel=new Set(alive(0));
- let n=0;
+ for(const u of units){u.fired=false;u.prevMode=u.bump?'crash':u.mode;u.planned=false;u.order=null}
+ refresh();sel=new Set();mode='normal';
+ let n=0,broken=0,shortWarn='';
+ for(const u of alive(0))if(u.prevMode==='crash'){u.order={mode:'stop'};u.planned=true;u.goals=[];u.squad=null;u.gather=null}
+ /* 编队续走: 整队一起重新规划; 队员因碰撞掉队则整队取消续走(被毁车辆不算) */
+ const squads=new Map();
+ for(const u of units)if(!u.side&&u.squad){if(!squads.has(u.squad.id))squads.set(u.squad.id,[]);squads.get(u.squad.id).push(u)}
+ const lost=new Set(units.filter(u=>!u.side&&u.hp&&u.bump).map(u=>u.lastSquad));
+ for(const[id,all]of squads){
+  const list=all.filter(u=>u.hp),q=list[0]?.squad;
+  for(const u of all)u.squad=null;
+  if(!q)continue;
+  const mx=col(list[0].at)-col(q.from),my=row(list[0].at)-row(q.from);
+  const shifts=q.shifts.map(([x,y])=>[x-mx,y-my]);
+  while(shifts.length&&!shifts[0][0]&&!shifts[0][1])shifts.shift();
+  if(!shifts.length)continue;
+  if(lost.has(id)){broken++;continue}
+  const res=list.length>1?orderSquad(list,shifts):{ok:0};
+  if(res.ok){n+=res.ok;shortWarn=squadWarn(res)||shortWarn}else broken++;
+ }
+ const gathering=alive(0).filter(u=>u.gather);
+ for(const id of new Set(gathering.map(u=>u.gather.id))){
+  const l=gathering.filter(u=>u.gather.id===id);
+  const{target,max}=l[0].gather;
+  const res=orderGather(l,new Map(l.map(u=>[u,u.goals.slice(0,-1)])),target,max);n+=res.ok+(res.turned||0);
+ }
  for(const u of alive(0)){
-  if(u.goals?.length){
+  if(u.goals?.length&&!u.gather){
    const gm=canShift(u.prevMode,u.goalMode)?u.goalMode:(canShift(u.prevMode,'normal')?'normal':'slow');
    const res=orderMove([u],u.goals,gm,{straight:!!u.goalStraight});if(res.ok)n++;else u.goals=[];
   }
  }
+ coastFastUnits(alive(0));
  predictFriendlyBlocks();ensureValidMode();
- msg=`第 ${turn} 回合，下达移动命令。`+(n?`${n} 辆车自动延续多回合途经点。`:'')+blockWarningHTML();ui();
+ msg=`第 ${turn} 回合，下达移动命令。`+(n?`${n} 辆车自动延续多回合途经点。`:'')+(broken?`<br><span style="color:#ffd45c">⚠ ${broken} 个编队无法保持阵型到达目标点，已停止续走，请重新下令。</span>`:'')+shortWarn+blockWarningHTML();ui();
 }
 async function act(){
  if(busy||over)return;
@@ -182,7 +209,7 @@ function go(){
  if(over)return start(mission);if(busy)return;
  if(phase==='deploy'){
   if(!alive(1).length){msg='这张地图没有敌军，请先在“地图编辑器”中添加敌军。';return ui()}
-  phase='plan';mode='normal';sel=new Set(alive(0));clearCaches();ensureValidMode();msg='第 1 回合，下达移动命令。';return ui();
+  phase='plan';mode='normal';sel=new Set();clearCaches();ensureValidMode();msg='第 1 回合，下达移动命令。';return ui();
  }
  if(phase==='plan')execute();else if(phase==='fire'&&!fireRunning)startFireExec();
 }

@@ -79,7 +79,7 @@ function start(m){
   phase='plan';mode='normal';
   msg=`已加载“${def.name}”（${zone.size?`布阵区 ${zone.size} 格`:'无布阵区'}，${hasFoe?`敌军 ${alive(1).length} 辆`:'无敌军'}）。可在“地图编辑器”中完善。`;
  }
- sel=new Set(phase==='plan'?alive(0):alive(0).slice(0,1));refresh();
+ sel=new Set(phase==='plan'?[]:alive(0).slice(0,1));refresh();
  fillMissions();try{localStorage.setItem('shahai2-mission',mission)}catch(e){}
  home();ui();
 }

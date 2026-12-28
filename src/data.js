@@ -142,10 +142,13 @@ const SPEED_ALLOW={
  slow:['fast','normal','slow','stop','rev','turn'],
  stop:['normal','slow','stop','rev','turn'],
  turn:['normal','slow','stop','rev','turn'],
- rev:['normal','slow','stop','rev','turn']
+ rev:['normal','slow','stop','rev','turn'],
+ crash:['stop'] // 碰撞惩罚: 撞停后的下一回合只能停止
 };
+const prevLabel=m=>m==='crash'?'碰撞':MODES[m]?.n||m;
 const canShift=(prev,next)=>!prev||(SPEED_ALLOW[prev]?.includes(next)??true);
 function shiftReason(prev,next){
+ if(prev==='crash')return'上回合发生碰撞，本回合只能“停止”。';
  if(prev==='fast'&&!canShift(prev,next))return'上回合“快速”，本回合最多降到“慢速”（不能直接停止/转向/倒退）。';
  if(prev==='normal'&&next==='rev')return'上回合“常速（中速）”，本回合不能直接“倒退”。';
  if((prev==='stop'||prev==='turn'||prev==='rev')&&next==='fast')return`上回合“${MODES[prev].n}”，本回合不能直接加速到“快速”。`;

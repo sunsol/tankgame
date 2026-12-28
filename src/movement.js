@@ -241,7 +241,240 @@ function planViaWaypoints(u,targets,md,fields,blk1,taken1,straight=false){
  }
  return{wps,merged};
 }
+/**
+ * ---------- 编队移动: 全队执行同一串步伐(刚体平移), 任一时刻相对位置不变, 队内不会互撞 ----------
+ * 每一步必须对全队都合法; 步耗取全队最大值, 预算取全队最小值(就慢不就快)。
+ */
+const offsetCell=(at,dx,dy)=>{const c=col(at)+dx,r=row(at)+dy;return c>=0&&r>=0&&c<COLS&&r<ROWS?idx(c,r):-1};
+function stepAllowed(md,spec,a,b,d,h,start,face){
+ if(isRoad(map[a])&&isRoad(map[b]))return turnDiff(d,md==='rev'?(h+4)&7:h)<=3;
+ if(md==='rev')return spec.kind==='line'?d===((h+4)&7):turnDiff(d,(h+4)&7)<=1;
+ return turnDiff(d,h)<=MODES[md].turn&&inSectorAngle(start,face,b,spec.halfDeg);
+}
+/* 一回合内全队可达的位移。pos=[{u,at,face}], 返回 Map(位移key -> {dx,dy,cost,steps}) */
+function squadReach(pos,md,blocked){
+ const specs=pos.map(p=>moveSpec(p.u.type,md)),budget=Math.min(...specs.map(s=>s.budget));
+ const root={dx:0,dy:0,h:8,cost:0,steps:[]},best=new Map([['0,0,8',0]]),ends=new Map([['0,0',root]]),buckets=[[root]];
+ for(let c=0;c<=budget;c++)for(const s of buckets[c]||[]){
+  if(best.get(s.dx+','+s.dy+','+s.h)!==c)continue;
+  for(let d=0;d<8;d++){
+   let sc=0,ok=true;
+   for(let i=0;i<pos.length&&ok;i++){
+    const p=pos[i],a=offsetCell(p.at,s.dx,s.dy),b=NB[a][d];
+    ok=b>=0&&TER[map[b]].c<99&&!blocked.has(b)&&!cornerBlocked(a,d)&&stepAllowed(md,specs[i],a,b,d,s.h===8?p.face:s.h,p.at,p.face);
+    if(ok)sc=Math.max(sc,stepCost(map[b],d&1));
+   }
+   if(!ok)continue;
+   let n=c+sc;if(n>budget){if(c>0)continue;n=budget}
+   const h=md==='rev'?(d+4)&7:d,dx=s.dx+DIRS[d][0],dy=s.dy+DIRS[d][1],k=dx+','+dy+','+h;
+   if(n>=(best.get(k)??1e9))continue;
+   const ns={dx,dy,h,cost:n,steps:[...s.steps,{dx,dy,h,cost:n}]};
+   best.set(k,n);(buckets[n]||(buckets[n]=[])).push(ns);
+   const e=ends.get(dx+','+dy);if(!e||n<e.cost)ends.set(dx+','+dy,ns);
+  }
+ }
+ return{ends,budget};
+}
+/* shifts: 相对队伍当前位置的途经位移 [[dx,dy],...] */
+function planSquad(list,shifts,md){
+ const inSquad=new Set(list),blocked=new Set(),taken=new Set();
+ for(const o of units){
+  if(inSquad.has(o))continue;
+  if(o.hp<=0||(o.side!==list[0].side&&teamSees(list[0].side,o.at))||(o.side===list[0].side&&!o.order?.path))blocked.add(o.at);
+  else if(o.side===list[0].side)taken.add(o.order.path.at(-1).at);
+ }
+ let pos=list.map(u=>({u,at:u.at,face:u.face}));
+ const rest=shifts.map(s=>[...s]),plans=list.map(()=>[]),fields=new Map();
+ const fieldOf=t=>{if(!fields.has(t))fields.set(t,field(t));return fields.get(t)};
+ const clampCell=(at,[dx,dy])=>idx(Math.max(0,Math.min(COLS-1,col(at)+dx)),Math.max(0,Math.min(ROWS-1,row(at)+dy)));
+ for(let k=1;k<=12&&rest.length;k++){
+  const{ends,budget}=squadReach(pos,md,k===1?blocked:new Set(units.filter(o=>!o.hp).map(o=>o.at)));
+  const[gx,gy]=rest[0],goals=pos.map(p=>clampCell(p.at,rest[0]));
+  const score=e=>pos.reduce((s,p,i)=>s+fieldOf(goals[i])[offsetCell(p.at,e.dx,e.dy)]*2.5,0)/pos.length+Math.hypot(gx-e.dx,gy-e.dy)*3+e.cost*.02;
+  const free=e=>k>1||pos.every(p=>!taken.has(offsetCell(p.at,e.dx,e.dy)));
+  let end=ends.get(gx+','+gy);
+  if(!end||!free(end)){
+   const start=ends.get('0,0');let bs=score(start)-.1;end=null;
+   for(const e of ends.values()){if(e===start||!free(e))continue;const s=score(e);if(s<bs){bs=s;end=e}}
+  }
+  if(!end||!end.steps.length)break;
+  const total=Math.max(budget,end.cost,1);
+  pos=pos.map((p,i)=>{
+   const path=[{at:p.at,face:p.face,cost:0,t:0},...end.steps.map(s=>({at:offsetCell(p.at,s.dx,s.dy),face:s.h,cost:s.cost,t:s.cost/total}))];
+   plans[i].push({turn:k,at:path.at(-1).at,face:end.h,path,mode:md,via:[]});
+   return{u:p.u,at:path.at(-1).at,face:end.h};
+  });
+  for(const g of rest){g[0]-=end.dx;g[1]-=end.dy}
+  while(rest.length&&!rest[0][0]&&!rest[0][1])rest.shift();
+ }
+ const left=rest.at(-1);
+ return{plans,reached:!rest.length,capped:!!left&&plans[0].length>=12,left:left?Math.round(Math.hypot(...left)):0};
+}
+let squadSeq=0;
+const squadWarn=r=>r.reached?'':`<br><span style="color:#ffd45c">⚠ ${r.capped?`目标太远：按当前阵型 12 回合后仍距目标约 ${r.left} 格，无法确认能否保持阵型到达。`:`无法保持阵型到达目标点：按当前阵型走 ${r.maxTurns} 回合后会停在距目标约 ${r.left} 格处。`}</span>`;
+function orderSquad(list,shifts){
+ const fail=reason=>({ok:0,skipped:0,squad:true,reason});
+ const modes=['normal','slow'].filter(md=>list.every(u=>canShift(u.prevMode,md)));
+ const bad=list.filter(u=>!canShift(u.prevMode,'normal')&&!canShift(u.prevMode,'slow'));
+ if(!modes.length)return fail(`${bad.map(u=>u.name).join('、')} 本回合只能停止，整队未下令（可把它移出框选）。`);
+ const backup=list.map(u=>[u.order,u.planned]);
+ for(const u of list){u.order=null;u.planned=false}
+ let md=modes[0],res=planSquad(list,shifts,md);
+ if(modes[1]&&!res.reached){ // 常速到不了时看慢速(扇形更宽)能否做得更好
+  const alt=planSquad(list,shifts,modes[1]);
+  if(alt.plans[0].length&&(!res.plans[0].length||alt.reached||alt.left<res.left)){md=modes[1];res=alt}
+ }
+ const{plans,reached,capped,left}=res;
+ if(!plans[0].length){
+  list.forEach((u,i)=>[u.order,u.planned]=backup[i]);
+  return fail('⚠ 无法保持阵型到达目标点：整队朝该方向一步也走不了（地形阻挡，或车头朝向相差过大，可先整队“转向”）。');
+ }
+ const id=++squadSeq;
+ list.forEach((u,i)=>{
+  u.order={mode:md,path:plans[i][0].path,plan:plans[i],targets:[],straight:false};
+  u.planned=true;u.goals=[];u.goalStraight=false;
+  u.gather=null;u.squad={id,shifts:shifts.map(s=>[...s]),from:u.at};
+ });
+ reachCache.key='';predictFriendlyBlocks();
+ return{ok:list.length,skipped:0,squad:true,mode:md,maxTurns:plans[0].length,reached,capped,left};
+}
+/* ---------- 集中: 只需分散到目标点周围 5×5 内(位置不够扩到 7×7), 进入区域即算到达 ---------- */
+const inArea=(h,t,r)=>Math.abs(col(h)-col(t))<=r&&Math.abs(row(h)-row(t))<=r;
+/* 返回区域半径和各车的参考落点(尽量彼此分开; 近的车去远侧, 免得堵住后车) */
+function gatherArea(list,target){
+ const f=field(target),mine=new Set(list);
+ const free=h=>TER[map[h]].c<99&&f[h]<99999&&!units.some(o=>o.at===h&&!mine.has(o)&&(!o.side||!o.hp||vis.has(o.at)));
+ const cellsOf=r=>{const out=[];for(let h=0;h<CELLS;h++)if(inArea(h,target,r)&&free(h))out.push(h);return out};
+ let r=2,cells=cellsOf(r);if(cells.length<list.length){r=3;cells=cellsOf(r)}
+ const slots=[];
+ while(slots.length<list.length&&cells.length){
+  let best=0,bs=-1e9;
+  cells.forEach((h,i)=>{const s=slots.length?Math.min(...slots.map(x=>dist(x,h)))*10-dist(h,target):-dist(h,target);if(s>bs){bs=s;best=i}});
+  slots.push(cells.splice(best,1)[0]);
+ }
+ const goals=new Map(),rest=[...slots];
+ for(const u of [...list].sort((a,b)=>f[a.at]-f[b.at])){
+  if(!rest.length){goals.set(u,target);continue}
+  let k=0;for(let i=1;i<rest.length;i++)if(dist(u.at,rest[i])>dist(u.at,rest[k]))k=i;
+  goals.set(u,rest.splice(k,1)[0]);
+ }
+ return{r,goals};
+}
+/* vias: Map(u -> 途经点[]); max: 玩家设定的最高速度。各车为避免互堵可自动降档 */
+const SPEED_LADDER=['slow','normal']; // 多车移动不用快速(不能转弯, 仅限单车手动)
+function orderGather(list,vias,target,max='normal'){
+ const ladder=SPEED_LADDER.slice(0,SPEED_LADDER.indexOf(max)+1);
+ const modesOf=u=>ladder.filter(md=>canShift(u.prevMode,md));
+ const able=list.filter(u=>modesOf(u).length),skipped=list.length-able.length;
+ const idle=new Map(able.map(u=>[u,u.gather?.idle||0]));
+ for(const u of able){u.order=null;u.planned=false;u.squad=null;u.gather=null;u.goals=[]}
+ const{r,goals:slots}=gatherArea(able,target),via=u=>vias.get(u)||[];
+ const inZone=(u,h)=>!via(u).length&&inArea(h,target,r);
+ /* 已在区域内的车不用再动(快速车除外: 按衔接规则仍须行进) */
+ const done=able.filter(u=>inZone(u,u.at)&&u.prevMode!=='fast'),eligible=able.filter(u=>!done.includes(u));
+ const routes=new Map(eligible.map(u=>[u,[...via(u),slots.get(u)]])),mset=new Set(eligible),fields=new Map();
+ if(!eligible.length){reachCache.key='';predictFriendlyBlocks();return{ok:0,skipped,gather:true,stuck:[],maxTurns:0,speeds:'',size:r*2+1,arrived:done.length}}
+ for(const u of eligible){for(const t of routes.get(u))if(!fields.has(t))fields.set(t,field(t))}
+ const goalOf=u=>routes.get(u).at(-1),left=u=>fields.get(goalOf(u))[u.at];
+ const score=(u,h,md)=>inZone(u,h)?(md==='fast'?.5:0):fields.get(goalOf(u))[h]+1;
+ const remain=(u,o)=>score(u,o.path.at(-1).at,o.mode);
+ const othersEnds=u=>new Set(units.filter(o=>o!==u&&o.side===u.side&&o.order?.path).map(o=>o.order.path.at(-1).at));
+ const planAt=(u,md,avoid)=>{
+  const blk=blockedFor(u,mset);if(avoid)for(const h of avoid)blk.add(h);
+  const{wps}=planViaWaypoints(u,routes.get(u),md,fields,blk,othersEnds(u),false);
+  return wps.length?{mode:md,path:wps[0].path,plan:wps,targets:[...routes.get(u)],straight:false}:null;
+ };
+ eligible.sort((a,b)=>left(a)-left(b));
+ const stuck=[],id=++squadSeq;
+ for(const u of eligible){
+  let best=null;
+  for(const md of modesOf(u)){const o=planAt(u,md);if(o&&(!best||remain(u,o)<remain(u,best)))best=o} // 走得一样远时取低速
+  if(!best){stuck.push(u);continue}
+  u.order=best;u.planned=true;
+ }
+ const hits=()=>{predictFriendlyBlocks();return blockWarnings.filter(w=>mset.has(w.u)&&w.u.order?.path)};
+ const truncate=(u,at)=>{
+  const o=u.order,path=o.path.slice(0,o.path.findIndex(s=>s.at===at)+1);
+  if(path.length<2){u.order=null;u.planned=false;return}
+  const total=Math.max(moveSpec(u.type,o.mode).budget,path.at(-1).cost,1);for(const s of path)s.t=s.cost/total;
+  o.path=path;o.plan=[{turn:1,at,face:path.at(-1).face,path,mode:o.mode,via:[]}];
+ };
+ let hit=hits();
+ for(let n=0;n<eligible.length*3&&hit.length;n++){
+  const{u,at}=hit[0],cur=u.order;let best=null;
+  for(const md of modesOf(u))for(const avoid of[null,othersEnds(u)]){ // 换档或绕开队友终点
+   const o=planAt(u,md,avoid);if(!o)continue;
+   u.order=o;const h=hits();
+   if(h.length<hit.length&&!h.some(w=>w.u===u)&&(!best||remain(u,o)<remain(u,best)))best=o;
+  }
+  u.order=cur;
+  // 换路线不如停在队友身后走得远时, 仍选停在身后
+  const behind=score(u,at,cur.mode);
+  if(best&&remain(u,best)<=behind)u.order=best;else truncate(u,at);
+  hit=hits();
+ }
+ while(hit.length){for(const{u,at}of hit)if(u.order?.path)truncate(u,at);hit=hits()} // 兜底: 路径只缩短, 必然收敛
+ coastFastUnits(eligible.filter(u=>u.prevMode==='fast'&&!u.order));predictFriendlyBlocks();
+ const count={};let turned=0,outer=0;
+ /* 本回合走不动的车保留集中任务: 车头不对就先原地转向; 连续 4 回合仍无进展才放弃 */
+ for(const u of eligible){
+  if(u.order?.path)continue;
+  const wait=idle.get(u)+1,goal=goalOf(u),face=headTo(u.at,goal);
+  // 5×5 入口被队友占住而进不去: 视为位置不够, 停在 7×7 内即算到达
+  if(wait>=2&&!via(u).length&&inArea(u.at,target,3)){outer++;continue}
+  if(wait>4){if(!stuck.includes(u))stuck.push(u);continue}
+  u.gather={id,max,target,idle:wait};u.goals=[...routes.get(u)];u.goalMode=max;
+  if(face!==u.face&&canShift(u.prevMode,'turn')){u.order={mode:'turn',face};u.planned=true;turned++}
+ }
+ predictFriendlyBlocks();
+ for(const u of eligible){
+  if(!u.order?.path)continue;
+  const rest=[...routes.get(u)];
+  for(const s of u.order?.path||[{at:u.at}])if(rest.length>1&&s.at===rest[0])rest.shift();
+  u.goals=rest;u.goalMode=max;u.goalStraight=false;
+  u.gather={id,max,target}; // 下回合确认已进入区域后才结束
+  count[u.order.mode]=(count[u.order.mode]||0)+1;
+ }
+ reachCache.key='';
+ const speeds=Object.entries(count).map(([k,v])=>`${MODES[k].n}${v}辆`).join('、');
+ return{ok:eligible.filter(u=>u.order?.path).length,skipped,turned,outer,gather:true,stuck:stuck.filter(u=>!u.gather),speeds,size:r*2+1,arrived:done.length,maxTurns:Math.max(0,...eligible.map(u=>u.order?.plan?.length||0))};
+}
+/* 快速车本回合没有命令时: 按“慢速”尽量直行。返回 false 表示无路可走(视为碰撞) */
+function coast(u,taken=new Set()){
+ const blocked=new Set(units.filter(o=>o!==u&&(!o.hp||(o.side!==u.side&&teamSees(u.side,o.at)))).map(o=>o.at));
+ const p=reach(u,'slow',blocked),[fx0,fy0]=DIRS[u.face],n=Math.hypot(fx0,fy0);
+ let best=null,bs=-1e9;
+ for(const[h,e]of p.ends){
+  if(h===u.at)continue;
+  const dx=col(h)-col(u.at),dy=row(h)-row(u.at),ahead=(dx*fx0+dy*fy0)/n,side=Math.abs(dx*fy0-dy*fx0)/n;
+  const s=ahead-2*side-(taken.has(h)||unitAt(h)?100:0);
+  if(s>bs){bs=s;best=[h,e]}
+ }
+ u.squad=null;u.gather=null;u.goals=[];u.planned=true;
+ if(!best){u.order={mode:'slow'};return false}
+ const path=pathOf(p,best[1]);
+ u.order={mode:'slow',path,plan:[{turn:1,at:best[0],face:best[1].key&7,path,mode:'slow',via:[]}],targets:[best[0]]};
+ taken.add(best[0]);return true;
+}
+function coastFastUnits(list){
+ const taken=new Set(units.filter(u=>u.order?.path).map(u=>u.order.path.at(-1).at)),stuck=[];
+ for(const u of list)if(u.hp&&u.prevMode==='fast'&&!(u.order?.path?.length>1)&&!coast(u,taken))stuck.push(u);
+ return stuck;
+}
 function orderMove(list,targets,md,opts={}){
+ if(list.length>1){
+  const t=Array.isArray(targets)?targets.at(-1):targets;
+  if((opts.style||groupStyle)==='gather'){
+   const q=list[0].gather,same=opts.append&&q&&list.every(u=>u.gather?.id===q.id);
+   const vias=new Map(same?list.map(u=>[u,[...u.goals.slice(0,-1),q.target]]):[]);
+   return orderGather(list,vias,t,SPEED_LADDER.includes(md)?md:'normal');
+  }
+  const ac=Math.round(list.reduce((s,u)=>s+col(u.at),0)/list.length),ar=Math.round(list.reduce((s,u)=>s+row(u.at),0)/list.length);
+  const shift=[col(t)-ac,row(t)-ar];
+  const q=list[0].squad,same=opts.append&&q&&list.every(u=>u.order&&u.squad?.id===q.id);
+  return orderSquad(list,same?[...q.shifts,shift]:[shift]);
+ }
+ for(const u of list){u.squad=null;u.gather=null}
  const straight=!!opts.straight; // 途经/Shift下令: 走直线段(不绕道路近路), 框选队形平移同样适用
  const tArr=Array.isArray(targets)?targets:[targets];
  const eligible=list.filter(u=>TANKS[u.type].fast&&canShift(u.prevMode,md));
@@ -277,7 +510,7 @@ function orderMove(list,targets,md,opts={}){
 }
 function orderTurn(list,target){
  let ok=0,skipped=0;
- for(const u of list){if(!canShift(u.prevMode,'turn')){skipped++;continue}u.goals=[];u.order=u.at===target?{mode:'stop'}:{mode:'turn',face:headTo(u.at,target)};u.planned=true;ok++}
+ for(const u of list){if(!canShift(u.prevMode,'turn')){skipped++;continue}u.goals=[];u.squad=null;u.gather=null;u.order=u.at===target?{mode:'stop'}:{mode:'turn',face:headTo(u.at,target)};u.planned=true;ok++}
  reachCache.key='';predictFriendlyBlocks();return{ok,skipped};
 }
 

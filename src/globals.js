@@ -12,7 +12,7 @@ const DEFAULT_ENEMY_TANK='丘吉尔III';
 
 /* 全局状态变量（原第 1 区末尾） */
 let hqIdx=-1; // 总部格索引，start() 时设置，<0 表示本图无总部
-let map,units,turn=1,phase='plan',mission=0,sel=new Set(),mode='normal',busy=false,over=null,msg='',gen=0,boxMode=false,wpMode=false,hover=null,pending=null,shooter=null,lastSide=1,vis=new Set(),fx=[],known=[null,null];
+let map,units,turn=1,phase='plan',mission=0,sel=new Set(),mode='normal',groupStyle='form',busy=false,over=null,msg='',gen=0,boxMode=false,wpMode=false,hover=null,pending=null,shooter=null,lastSide=1,vis=new Set(),fx=[],known=[null,null];
 let cam={x:0,y:0,z:24},W=300,H=400,drag=null,pointers=new Map(),pinch=null;
 let fileTarget='game',reachCache={key:'',cells:[]},rangeCache={key:'',vis:[],fire:[]};
 let blockWarnings=[],blockedUnits=new Map();

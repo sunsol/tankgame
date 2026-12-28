@@ -67,7 +67,7 @@ $('ejsonout').onclick=()=>{
 addEventListener('keydown',e=>{
  if(['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName))return;if(phase==='edit'){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();edUndo()}return}
  if(e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase(),m=MODE_ORDER[+k-1];
- if(m)setMode(m);else if(k==='r'&&phase==='deploy')rotateSelectedDeploy();
+ if(m)setMode(m);else if(k==='7'||k==='8')setGroupStyle(k==='7'?'form':'gather');else if(k==='r'&&phase==='deploy')rotateSelectedDeploy();
  else if(k==='w'&&phase==='plan')$('wp').click();
  else if(k==='a')$('all').click();else if(k===' '){e.preventDefault();go()}
  else if(k==='escape'){sel.clear();pending=null;wpMode=false;setWpBtn();clearCaches();msg='已取消选择。';ui()}
