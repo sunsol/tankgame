@@ -13,7 +13,8 @@
  .rank-arrow svg{width:100%;height:100%;display:block}
  .rank-new{color:#ffd454}
  .crew-card.promoted{border-color:rgba(255,212,84,.55);box-shadow:0 0 16px rgba(255,212,84,.12)}
- .promote-tank{flex:none;border:2px solid #ffd454;border-radius:8px;padding:8px;background:rgba(255,212,84,.06);box-shadow:0 0 14px rgba(255,212,84,.35)}
+ .promote-tank{position:relative;flex:none;border:2px solid #ffd454;border-radius:8px;padding:8px;background:rgba(255,212,84,.06);box-shadow:0 0 14px rgba(255,212,84,.35)}
+ .license-stamp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-24deg);border:2.5px solid rgba(255,212,84,.92);color:#ffd454;font-size:25px;font-weight:900;letter-spacing:.2em;padding:.06em .3em;border-radius:4px;background:rgba(20,16,4,.38);text-shadow:0 1px 3px rgba(0,0,0,.8);pointer-events:none;z-index:3}
  .promote-tank svg{width:180px;height:auto;display:block}
  .crew-bar.arrow{border:none;background:transparent;overflow:visible}
  .crew-bar i.arrowfill{background:#ffe98a!important;clip-path:polygon(50% 0,100% 38%,68% 38%,68% 100%,32% 100%,32% 38%,0 38%);filter:drop-shadow(0 0 .3em #ffd454)}
@@ -141,7 +142,7 @@
       if (rankId < 6) { var ph=document.createElement('div'); ph.className='promote-tank-slot'; return ph; }
       var el = document.createElement('div');
       el.className = 'promote-tank';
-      el.innerHTML = TankSVG.wrapSVG(TankSVG.byName(rankId >= 8 ? '虎王' : '虎I'), undefined, 180);
+      el.innerHTML = TankSVG.wrapSVG(TankSVG.byName(rankId >= 8 ? '虎王' : '虎I'), undefined, 180) + '<span class="license-stamp">驾照</span>';
       return el;
     }
     row.appendChild(tankElForRank(CrewAvatar.rankIdFromTd(oldPerson.td)));

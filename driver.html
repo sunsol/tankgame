@@ -150,7 +150,7 @@
     chosen.forEach(function(t){
       var d=document.createElement('div');
       d.className='pool-tank';
-      d.innerHTML=tankCardHTML(t,260);
+      d.innerHTML=tankCardHTML(t,260,byType[selPerson.tank]); // 与当前配车对比: 变强▲/变弱▼
       d.addEventListener('click',function(){ assignTank(t.name); });
       pool.appendChild(d);
     });

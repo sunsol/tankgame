@@ -4,6 +4,8 @@
 .tc-bottom{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid #3d4835}
 .tc-val{font-family:ui-monospace,monospace;font-size:.66em;color:#e8e2c8;cursor:default;padding:.2em 0;text-align:center;border-right:1px solid #3d4835;border-bottom:1px solid #3d4835}
 .tc-val:last-child{border-right:none}
+.tc-up{color:#4ade80;font-size:.8em;margin:0 .08em}
+.tc-dn{color:#f43f5e;font-size:.8em;margin:0 .08em}
 .tc-bottom .tc-val{border-bottom:none}
 .tc-img{flex:1;display:flex;align-items:center;border-bottom:1px solid #3d4835}
 .tc-img svg{width:100%;height:auto;display:block}
