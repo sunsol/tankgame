@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>过场对话</title>
+<style>
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:#000; }
+  #scene { position:relative; width:min(100vw, 177.78vh); aspect-ratio:16/9; container-type:inline-size; cursor:pointer; user-select:none; }
+  #scene video { width:100%; height:100%; display:block; }
+  /* 气泡里的文字区域：按画面百分比定位，缩放时不会跑位 */
+  #text {
+    position:absolute; left:57%; top:13%; width:31%; height:35%;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.6cqw;
+    color:#2b251c; font:700 2.4cqw/1.7 "Noto Serif SC","Songti SC",SimSun,serif;
+  }
+  #text p { margin:0; text-align:center; }
+  #text span { visibility:hidden; }
+  #text span.on { visibility:visible; }
+  #options { display:none; flex-direction:column; gap:1cqw; width:88%; }
+  #options button {
+    font:700 2cqw/1.45 "Noto Serif SC","Songti SC",SimSun,serif; color:#2b251c;
+    background:rgba(255,250,230,.94); border:2px solid #8a6d3b; border-radius:1cqw;
+    padding:.7cqw 1cqw; cursor:pointer;
+  }
+  #options button:hover { background:#ffe9a8; }
+  #options button.picked { background:#ffd454; border-color:#6b4e12; }
+</style>
+</head>
+<body>
+<div id="scene">
+  <video id="video" src="scene.mp4" muted loop playsinline preload="auto"></video>
+  <div id="text"><p></p><div id="options"></div></div>
+</div>
+
+<script>
+// 对话内容：一项就是气泡里的一页，建议每页不超过 45 个字，\n 换行
+const lines = [
+  "各车注意！\n敌军装甲部队\n正在向我方阵地逼近。",
+  "立即占领北面高地，\n绝不能让他们越过这条防线！",
+  "还愣着干什么？\n出发！"
+];
+// 最后全文滚完后在气泡中出现的选项（一个或两个）
+const OPTIONS = [
+  { text: "立即出发，占领高地！" },
+  { text: "先加固防线，再出发！" }
+];
+const SPEED = 70;                                     // 每个字的间隔（毫秒）
+const PAUSE = { "，":200, "、":150, "。":350, "！":350, "？":350 };  // 标点后多停一会儿
+const LINE_GAP = 650;                                 // 一页打完到下一页的间隔（毫秒）
+
+const scene = document.getElementById("scene");
+const video = document.getElementById("video");
+const box = document.querySelector("#text p");
+const optsBox = document.getElementById("options");
+let index = -1, chars = [], pos = 0, timer = null, autoTimer = null, typing = false, ended = false;
+
+// ---- 打字机音效（WebAudio 合成：带通滤噪脆响 + 锤击滚筒低频）----
+let actx = null, noiseBuf = null;
+function ensureAudio() {
+  try {
+    if (!actx) {
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+      // 预生成 50ms 白噪声缓冲，供每次击键复用
+      const len = Math.floor(actx.sampleRate * 0.05);
+      noiseBuf = actx.createBuffer(1, len, actx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    }
+    if (actx.state === "suspended") actx.resume();
+  } catch (e) { /* 无音频环境则静默 */ }
+}
+document.addEventListener("pointerdown", ensureAudio);
+document.addEventListener("keydown", ensureAudio);
+
+function beep(ch) {
+  if (!actx || actx.state !== "running" || !noiseBuf) return;
+  if (!ch || /\s/.test(ch)) return;
+  try {
+    const t = actx.currentTime;
+    const isPunct = !!PAUSE[ch];
+
+    // 1. 机械击键脆响（带通滤波白噪声）
+    const src = actx.createBufferSource();
+    src.buffer = noiseBuf;
+    const bp = actx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime((isPunct ? 1500 : 2200) + Math.random() * 900, t);
+    bp.Q.value = isPunct ? 1.4 : 1.8;
+
+    const ng = actx.createGain();
+    ng.gain.setValueAtTime(0.001, t);
+    ng.gain.linearRampToValueAtTime(isPunct ? 0.24 : 0.18 + Math.random() * 0.05, t + 0.002);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + (isPunct ? 0.032 : 0.022));
+
+    src.connect(bp);
+    bp.connect(ng);
+    ng.connect(actx.destination);
+    src.start(t, Math.random() * 0.015, 0.034);
+
+    // 2. 字模撞击滚筒的轻微低频闷响
+    const osc = actx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(isPunct ? 170 : 210 + Math.random() * 45, t);
+    osc.frequency.exponentialRampToValueAtTime(65, t + 0.018);
+
+    const og = actx.createGain();
+    og.gain.setValueAtTime(isPunct ? 0.11 : 0.08, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.02);
+
+    osc.connect(og);
+    og.connect(actx.destination);
+    osc.start(t);
+    osc.stop(t + 0.022);
+  } catch (e) { /* 静默 */ }
+}
+
+function showLine(text) {
+  box.textContent = "";
+  optsBox.style.display = "none";
+  // 先把整句排好版（隐藏），再逐个显示，打字过程中文字不会跳动
+  chars = Array.from(text).map(c => {
+    if (c === "\n") { box.appendChild(document.createElement("br")); return null; }
+    const s = document.createElement("span");
+    s.textContent = c;
+    box.appendChild(s);
+    return s;
+  }).filter(Boolean);
+  pos = 0; typing = true;
+  video.play().catch(() => {});
+  tick();
+}
+
+function tick() {
+  const s = chars[pos++];
+  if (!s) return finish();
+  s.classList.add("on");
+  beep(s.textContent);
+  timer = setTimeout(tick, SPEED + (PAUSE[s.textContent] || 0));
+}
+
+function finish() {
+  clearTimeout(timer);
+  chars.forEach(s => s.classList.add("on"));
+  typing = false;
+  if (index >= lines.length - 1) {
+    video.pause();                 // 全文滚完：暂停影片
+    showOptions();
+  } else {
+    autoTimer = setTimeout(() => { index++; showLine(lines[index]); }, LINE_GAP);
+  }
+}
+
+function showOptions() {
+  ended = true;
+  optsBox.innerHTML = "";
+  OPTIONS.forEach((opt, i) => {
+    const b = document.createElement("button");
+    b.textContent = opt.text;
+    b.addEventListener("click", e => {
+      e.stopPropagation();
+      optsBox.querySelectorAll("button").forEach(x => x.classList.remove("picked"));
+      b.classList.add("picked");
+      scene.dispatchEvent(new CustomEvent("cutscene-choice", { detail: { index: i, text: opt.text } }));
+    });
+    optsBox.appendChild(b);
+  });
+  optsBox.style.display = "flex";
+}
+
+function advance() {
+  if (ended) return;
+  if (typing) return finish();    // 打字中点击：直接显示整句
+  clearTimeout(autoTimer);
+  if (index + 1 < lines.length) { index++; showLine(lines[index]); }
+}
+
+scene.addEventListener("click", advance);
+document.addEventListener("keydown", e => {
+  if (ended) return;
+  if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); advance(); }
+});
+
+// 进页面等 1 秒后自动开始播放影片与文字动画
+setTimeout(() => { index = 0; ensureAudio(); showLine(lines[0]); }, 1000);
+</script>
+</body>
+</html>
