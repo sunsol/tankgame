@@ -178,8 +178,8 @@ function tank(u){
   g.restore();return;
  }
  let body=foe?'#9c4430':'#3f6b5e',top=foe?'#cc6246':'#66a190';const dark='#201a12';
- if(phase==='plan'&&u.planned&&u.order?.path){body='#2f5fd0';top='#6f9be8'} // 已规划路线: 蓝
- else if(phase==='fire'){if(firePlan.has(u)){body='#2f5fd0';top='#6f9be8'}else if(fireGray.has(u)){body='#8f8f87';top='#bcbcb4'}} // 已规划开火: 蓝; 不能开火: 灰
+ if(!foe&&phase==='plan'&&u.planned&&u.order?.path){body='#2f5fd0';top='#6f9be8'} // 已规划路线: 蓝(仅我方, 敌方不染蓝以免混淆)
+ else if(phase==='fire'){if(!foe&&firePlan.has(u)){body='#2f5fd0';top='#6f9be8'}else if(fireGray.has(u)){body='#8f8f87';top='#bcbcb4'}} // 已规划开火: 蓝(仅我方); 不能开火: 灰
  if(sel.has(u)){g.strokeStyle='#fffbe0';g.lineWidth=.07;g.strokeRect(-.46,-.46,.92,.92)}
  g.save();g.globalAlpha=phase==='fire'&&u.fired?.62:1;
  g.rotate(u.drawFace!==null&&u.drawFace!==undefined?u.drawFace:u.face*Math.PI/4);

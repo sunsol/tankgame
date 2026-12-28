@@ -1,0 +1,140 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">
+<title>晋升</title>
+<link rel="stylesheet" href="styles/avatar.css">
+<style>
+ body{margin:0;padding:30px 26px 50px;background:#141812;color:#e3dfc8;font-family:"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;box-sizing:border-box}
+ .title{text-align:center;font-size:44px;font-weight:900;font-style:italic;letter-spacing:.25em;color:#ffd454;margin:4px 0 32px;-webkit-text-stroke:1.5px rgba(20,12,0,.45);text-shadow:0 3px 0 rgba(90,50,0,.5),0 6px 14px rgba(0,0,0,.65),0 0 22px rgba(255,212,84,.35)}
+ .list{display:flex;flex-direction:column;align-items:center;gap:22px;max-width:1180px;margin:0 auto}
+ .promote-row{display:grid;grid-template-columns:200px 200px 210px 200px 200px;align-items:center;justify-content:center;column-gap:24px;width:auto;box-sizing:border-box}
+ .promote-tank-slot{width:200px}
+ .promote-mid{display:flex;align-items:center;gap:12px;justify-self:center;font-size:24px;font-weight:900;white-space:nowrap}
+ .rank-old{color:#9ea389}
+ .rank-arrow{display:inline-flex;align-items:center;width:58px;height:22px;filter:drop-shadow(0 0 8px rgba(255,212,84,.45))}
+ .rank-arrow svg{width:100%;height:100%;display:block}
+ .rank-new{color:#ffd454}
+ .crew-card.promoted{border-color:rgba(255,212,84,.55);box-shadow:0 0 16px rgba(255,212,84,.12)}
+ .promote-tank{flex:none;border:2px solid #ffd454;border-radius:8px;padding:8px;background:rgba(255,212,84,.06);box-shadow:0 0 14px rgba(255,212,84,.35)}
+ .promote-tank svg{width:180px;height:auto;display:block}
+ .crew-bar.arrow{border:none;background:transparent;overflow:visible}
+ .crew-bar i.arrowfill{background:#ffe98a!important;clip-path:polygon(50% 0,100% 38%,68% 38%,68% 100%,32% 100%,32% 38%,0 38%);filter:drop-shadow(0 0 .3em #ffd454)}
+ .crew-attrs{padding-top:.55em;gap:.75em}
+</style></head><body>
+<div class="title">晋升</div>
+<div class="list" id="promoteList"></div>
+
+<script src="src/avatar.js"></script>
+<script src="src/tanksvg.js"></script>
+<script>
+(function(){
+  // 解析地址参数 ?n 或 ?n=3（默认 3 人，范围 1~20）
+  const raw = location.search.replace(/^\?/, '').trim();
+  let n = 3;
+  if (/^\d+$/.test(raw)) {
+    n = parseInt(raw, 10);
+  } else {
+    const Q = new URLSearchParams(location.search);
+    const nv = Q.get('n');
+    if (nv && /^\d+$/.test(nv)) n = parseInt(nv, 10);
+  }
+  n = Math.max(1, Math.min(20, n || 3));
+
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const randInt = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+
+  const NAMES = [
+    '李铁山','王铁柱','赵大山','汉斯·穆勒','奥托·冯·施密特',
+    '约翰·克鲁格','弗里茨·朗格','埃里希·诺伊曼','卡尔·布劳德','维尔纳·基塞尔',
+    '海因茨·古德里安','埃尔温·隆美尔','库尔特·迈耶','米歇尔·魏特曼','奥托·卡里乌斯',
+    '保罗·豪塞尔','沃尔特·莫德尔','埃里希·曼施坦因','阿尔伯特·凯塞林','约阿希姆·派普'
+  ];
+
+  // 军衔阈值对应 src/avatar.js: [0, 3, 6, 9, 12, 15, 18, 21, 25, 30]
+  // 默认涵盖跨着装档位晋升（新兵→少尉、大尉→少校、大校→少将）及同档晋升
+  const PAIRS = [
+    { fromTd: 1,  toTd: 4 },  // 新兵 → 少尉
+    { fromTd: 9,  toTd: 13 }, // 大尉 → 少校
+    { fromTd: 19, toTd: 22 }, // 大校 → 少将
+    { fromTd: 6,  toTd: 10 }, // 中尉 → 大尉
+    { fromTd: 12, toTd: 16 }, // 少校 → 中校
+    { fromTd: 21, toTd: 26 }, // 少将 → 中将
+    { fromTd: 3,  toTd: 7 },  // 少尉 → 中尉
+    { fromTd: 15, toTd: 19 }, // 中校 → 大校
+    { fromTd: 25, toTd: 30 }  // 中将 → 大将
+  ];
+
+  const list = document.getElementById('promoteList');
+  const attrOrder = ['hr', 'ag', 'es', 'td'];
+
+  for (let i = 0; i < n; i++) {
+    const pair = PAIRS[i % PAIRS.length];
+    const name = NAMES[i] || ('队员' + (i + 1));
+    const baseHr = randInt(35, 65);
+    const baseAg = randInt(35, 65);
+    const baseEs = randInt(35, 65);
+
+    const oldPerson = { name, hr: baseHr, ag: baseAg, es: baseEs, td: pair.fromTd };
+    CrewAvatar.ensureDNA(oldPerson); // 固定同一张脸
+
+    const upAttr = pick(['hr', 'ag', 'es']);
+    const upDelta = randInt(1, 3);
+    const newPerson = {
+      name,
+      dna: oldPerson.dna,
+      hr: Math.min(100, baseHr + (upAttr === 'hr' ? upDelta : 0)),
+      ag: Math.min(100, baseAg + (upAttr === 'ag' ? upDelta : 0)),
+      es: Math.min(100, baseEs + (upAttr === 'es' ? upDelta : 0)),
+      td: pair.toTd
+    };
+
+    const oldRank = CrewAvatar.rankNameFromTd(oldPerson.td);
+    const newRank = CrewAvatar.rankNameFromTd(newPerson.td);
+
+    const row = document.createElement('div');
+    row.className = 'promote-row';
+
+    // 左：原官衔着装卡片
+    const leftWrap = document.createElement('div');
+    leftWrap.innerHTML = CrewAvatar.crewCardHTML(oldPerson, 200);
+
+    // 中：原官衔 → 新官衔（SVG 箭头）
+    const mid = document.createElement('div');
+    mid.className = 'promote-mid';
+    mid.innerHTML =
+      '<span class="rank-old">' + oldRank + '</span>' +
+      '<span class="rank-arrow"><svg viewBox="0 0 60 22" xmlns="http://www.w3.org/2000/svg"><path d="M2 8.5 H42 V2 L58 11 L42 20 V13.5 H2 Z" fill="#ffd454"/></svg></span>' +
+      '<span class="rank-new">' + newRank + '</span>';
+
+    // 右：新官衔着装卡片（升级属性改为向上箭头）
+    const rightWrap = document.createElement('div');
+    rightWrap.innerHTML = CrewAvatar.crewCardHTML(newPerson, 200);
+    const newCard = rightWrap.firstElementChild;
+    newCard.classList.add('promoted');
+
+    const bars = newCard.querySelectorAll('.crew-attr');
+    const upIdx = attrOrder.indexOf(upAttr);
+    if (upIdx >= 0 && bars[upIdx]) {
+      bars[upIdx].querySelector('.crew-bar').classList.add('arrow');
+      const fill = bars[upIdx].querySelector('.crew-bar i');
+      fill.classList.add('arrowfill');
+      fill.style.height = Math.min(100, upDelta / 3 * 100) + '%';
+    }
+
+    // 以中间箭头为轴对称: 两侧各按本侧军衔外加金框坦克(中校~少将配虎I, 中将以上配虎王)
+    function tankElForRank(rankId){
+      if (rankId < 5) { var ph=document.createElement('div'); ph.className='promote-tank-slot'; return ph; }
+      var el = document.createElement('div');
+      el.className = 'promote-tank';
+      el.innerHTML = TankSVG.wrapSVG(TankSVG.byName(rankId >= 8 ? '虎王' : '虎I'), undefined, 180);
+      return el;
+    }
+    row.appendChild(tankElForRank(CrewAvatar.rankIdFromTd(pair.fromTd)));
+    row.appendChild(leftWrap.firstElementChild);
+    row.appendChild(mid);
+    row.appendChild(newCard);
+    row.appendChild(tankElForRank(CrewAvatar.rankIdFromTd(pair.toTd)));
+    list.appendChild(row);
+  }
+
+  // 固定单列(不再自动切换两列)
+})();
+</script></body></html>

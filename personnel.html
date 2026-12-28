@@ -1,0 +1,150 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">
+<title>人员管理</title>
+<link rel="stylesheet" href="styles/avatar.css">
+<style>
+ body{margin:0;padding:26px 30px 50px;background:#141812;color:#e3dfc8;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+ .sec-title{font-size:30px;font-weight:900;color:#ffd454;letter-spacing:.12em;margin:26px 0 14px}
+ .sec:first-of-type .sec-title{margin-top:2px}
+ .sortbtns{display:inline-flex;gap:6px;margin-left:18px;vertical-align:middle;padding-top:1.1em}
+ .sortbtn{position:relative;background:#1d2319;color:#9ea389;border:1px solid #5e6d52;border-radius:4px;padding:3px 9px;font-size:14px;font-weight:700;cursor:pointer}
+ .sortbtn:hover{border-color:#ffd454;color:#ffd454}
+ .sortbtn .arr{position:absolute;left:50%;top:-1.15em;transform:translateX(-50%);color:#ffd454;font-size:13px;line-height:1;pointer-events:none}
+ .slots{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+ .slots .crew-card{flex:none}
+ .crew-card.swappable{cursor:pointer}
+ .crew-card.swap-sel{border-color:#ffd454!important;box-shadow:0 0 14px rgba(255,212,84,.55)}
+ .crew-card.dead{filter:grayscale(1) brightness(.62)}
+ .wound-cross{position:absolute;top:-.35em;right:-.35em;width:1.15em;height:1.15em;line-height:1.15em;text-align:center;font-size:1em;font-weight:900;color:#fff;background:#d92b2b;border-radius:50%;z-index:5}
+</style></head><body>
+
+<div class="sec"><div class="sec-title">出战<span class="sortbtns" data-row="deploy"></span></div><div class="slots" id="deployRow"></div></div>
+<div class="sec"><div class="sec-title">备战<span class="sortbtns" data-row="reserve"></span></div><div class="slots" id="reserveRow"></div></div>
+<div id="medicalSec"></div>
+<div id="deadSec"></div>
+
+<script src="src/avatar.js"></script>
+<script>
+(function(){
+  var DEPLOY=[
+    {name:'李铁山',hr:86,ag:78,es:70,td:24},
+    {name:'王铁柱',hr:63,ag:58,es:66,td:13},
+    {name:'赵大山',hr:71,ag:66,es:74,td:17},
+    {name:'汉斯·穆勒',hr:92,ag:84,es:63,td:29},
+    {name:'奥托·冯·施密特',hr:81,ag:88,es:79,td:22},
+    {name:'埃里希·诺伊曼',hr:74,ag:69,es:71,td:15},
+    {name:'卡尔·布劳恩',hr:68,ag:60,es:82,td:11},
+    {name:'格哈德·蒂默',hr:59,ag:64,es:68,td:9},
+    {name:'瓦尔特·布鲁克',hr:66,ag:57,es:73,td:7},
+    {name:'鲁道夫·哈克',hr:77,ag:71,es:65,td:19}
+  ];
+  var RESERVE=[
+    {name:'约翰·克鲁格',hr:57,ag:63,es:44,td:8},
+    {name:'维尔纳·基塞尔',hr:76,ag:71,es:69,td:12},
+    {name:'弗里茨·朗格',hr:52,ag:55,es:60,td:6},
+    {name:'米歇尔·魏特曼',hr:64,ag:59,es:57,td:10},
+    {name:'海因茨·古德里安',hr:42,ag:38,es:47,td:1},
+    {name:'库尔特·迈耶',hr:39,ag:44,es:41,td:0},
+    {name:'奥托·卡里乌斯',hr:45,ag:36,es:50,td:2},
+    {name:'保罗·豪塞尔',hr:37,ag:43,es:39,td:0},
+    {name:'埃贡·冯·克鲁格',hr:48,ag:41,es:46,td:3},
+    {name:'格奥尔格·施瓦茨',hr:55,ag:49,es:52,td:5}
+  ];
+  var WOUNDED=[
+    {name:'奥古斯特·雷布',hr:70,ag:62,es:38,td:16},
+    {name:'海因里希·施特拉',hr:61,ag:54,es:33,td:9}
+  ];
+  var DEAD=[
+    {name:'阿尔伯特·凯塞林',hr:60,ag:57,es:63,td:9},
+    {name:'约阿希姆·派普',hr:46,ag:50,es:44,td:4}
+  ];
+
+  function cardEl(person,width,opts){
+    opts=opts||{};
+    var holder=document.createElement('div');
+    holder.innerHTML=CrewAvatar.crewCardHTML(person,width);
+    var root=holder.firstElementChild;
+    if(opts.dead) root.classList.add('dead');
+    if(opts.wounded){
+      var cross=document.createElement('span'); cross.className='wound-cross'; cross.textContent='✚';
+      root.querySelector('.crew-portrait').appendChild(cross);
+    }
+    return root;
+  }
+
+  // 自适应卡宽: 按页面宽度算, 10人一行; 单张<100px放不下时改两行(5/行); 再小则100px自然换行
+  function cardWidth(container){
+    var W=(container?container.clientWidth:document.body.clientWidth-60)-17; // 预留滚动条宽, 避免初始测量偏大导致9+1换行
+    var cw=Math.floor((W-8*9)/10);
+    if(cw<100) cw=Math.floor((W-8*4)/5);
+    return Math.max(100,cw);
+  }
+
+  // 出战/备战可点击交换
+  var sel=null;
+  function renderRow(elId, arr, rowKey){
+    var el=document.getElementById(elId);
+    var w=cardWidth(el);
+    el.innerHTML='';
+    arr.forEach(function(p,i){
+      var c=cardEl(p,w);
+      c.classList.add('swappable');
+      if(sel&&sel.row===rowKey&&sel.idx===i) c.classList.add('swap-sel');
+      c.addEventListener('click',function(){ onPick(rowKey,i); });
+      el.appendChild(c);
+    });
+  }
+  function renderAll(){
+    renderRow('deployRow',DEPLOY,'deploy');
+    renderRow('reserveRow',RESERVE,'reserve');
+    renderSide('medicalSec',WOUNDED,'医疗',function(p){return cardEl(p,cardWidth(document.getElementById('medicalRow')),{wounded:true});});
+    renderSide('deadSec',DEAD,'死亡',function(p){ var w=Math.max(100,cardWidth(document.getElementById('deadRow'))-30); return cardEl(p,w,{dead:true}); });
+  }
+  function renderSide(secId, arr, title, make){
+    var sec=document.getElementById(secId);
+    if(!arr.length){ sec.innerHTML=''; return; }
+    sec.innerHTML='<div class="sec-title">'+title+'</div><div class="slots" id="'+secId+'Row"></div>';
+    var row=sec.querySelector('.slots');
+    arr.forEach(function(p){ row.appendChild(make(p)); });
+  }
+  function onPick(row,idx){
+    if(!sel){ sel={row:row,idx:idx}; renderAll(); return; }
+    if(sel.row===row&&sel.idx===idx){ sel=null; renderAll(); return; }
+    var A=sel.row==='deploy'?DEPLOY:RESERVE;
+    var B=row==='deploy'?DEPLOY:RESERVE;
+    var t=A[sel.idx]; A[sel.idx]=B[idx]; B[idx]=t;
+    sel=null; renderAll();
+  }
+  renderAll();
+  requestAnimationFrame(function(){ renderAll(); }); // 布局稳定(滚动条出现)后按最终宽度重排一次
+
+  // 出战/备战标题排序按钮: 首次点该属性升序(→), 再点降序(←)
+  var sortState={deploy:{key:null,dir:1},reserve:{key:null,dir:1}};
+  document.querySelectorAll('.sortbtns').forEach(function(host){
+    var rowKey=host.getAttribute('data-row');
+    ['hr','ag','es','td'].forEach(function(k){
+      var b=document.createElement('button');
+      b.className='sortbtn'; b.setAttribute('data-key',k);
+      b.innerHTML={hr:'射击精度',ag:'反应速度',es:'健壮强度',td:'击破数量'}[k]+'<span class="arr"></span>';
+      b.addEventListener('click',function(ev){
+        ev.stopPropagation();
+        var st=sortState[rowKey];
+        if(st.key===k) st.dir*=-1; else { st.key=k; st.dir=1; }
+        var arr=rowKey==='deploy'?DEPLOY:RESERVE;
+        arr.sort(function(a,b2){ return ((+a[k]||0)-(+b2[k]||0))*st.dir; });
+        host.querySelectorAll('.sortbtn').forEach(function(x){
+          x.querySelector('.arr').textContent = x===b ? (st.dir>0?'→':'←') : '';
+        });
+        renderAll();
+      });
+      host.appendChild(b);
+    });
+  });
+
+  // 窗口宽度变化时按新宽度重算卡宽并重排(保留排序与交换结果)
+  var resizeTimer=null;
+  window.addEventListener('resize',function(){
+    clearTimeout(resizeTimer);
+    resizeTimer=setTimeout(renderAll,150);
+  });
+})();
+</script></body></html>

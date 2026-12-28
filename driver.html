@@ -1,0 +1,183 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">
+<title>人员驾驶管理</title>
+<link rel="stylesheet" href="styles/avatar.css">
+<link rel="stylesheet" href="styles/tankcard.css">
+<style>
+ body{margin:0;padding:26px 30px 50px;background:#141812;color:#e3dfc8;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+ .sec-title{font-size:30px;font-weight:900;color:#ffd454;letter-spacing:.12em;margin:6px 0 14px}
+ .sortbtns{display:inline-flex;gap:6px;margin-left:18px;vertical-align:middle;padding-top:1.1em}
+ .sortbtn{position:relative;background:#1d2319;color:#9ea389;border:1px solid #5e6d52;border-radius:4px;padding:3px 9px;font-size:14px;font-weight:700;cursor:pointer}
+ .sortbtn:hover{border-color:#ffd454;color:#ffd454}
+ .sortbtn .arr{position:absolute;left:50%;top:-1.15em;transform:translateX(-50%);color:#ffd454;font-size:13px;line-height:1;pointer-events:none}
+ .slots{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+ .slots .crew-card{flex:none;cursor:pointer}
+ .crew-card.rookie{position:relative;border-style:dashed;border-color:#9aa089}
+ .rookie-tag{position:absolute;top:-.5em;right:-.3em;background:#283123;border:1px dashed #9aa089;color:#cfe3b8;font-size:.62em;font-weight:700;padding:.12em .5em;border-radius:.3em;z-index:6}
+ .crew-card.sel-person{border-color:#ffd454!important;box-shadow:0 0 14px rgba(255,212,84,.55)}
+ .lower{display:flex;gap:28px;margin-top:36px;align-items:flex-start}
+ .cur-box{flex:none;width:380px;text-align:center;border:2px dashed #ffd454;border-radius:10px;padding:16px 10px 18px;animation:curFlash 1.1s ease-in-out infinite}
+ @keyframes curFlash{0%,100%{border-color:rgba(255,212,84,.95);box-shadow:0 0 12px rgba(255,212,84,.35)}50%{border-color:rgba(255,212,84,.25);box-shadow:none}}
+ .cur-name{font-size:30px;font-weight:900;margin-bottom:10px}
+ .cur-tank svg{width:340px;height:auto;display:block;margin:0 auto}
+ .tank-stats{font-size:13px;color:#9ea389;margin-top:8px;line-height:1.6}
+ .tank-stats b{color:#e8a838;font-family:ui-monospace,monospace}
+ .pool{flex:1;display:flex;flex-wrap:wrap;gap:18px 14px;align-content:flex-start;align-items:stretch}
+ .pool-tank{display:flex;width:260px;text-align:center;cursor:pointer;border-radius:8px;padding:6px 4px 4px}
+ .pool-tank .tank-card{flex:1;display:flex;flex-direction:column}
+ .tc-img{flex:1;display:flex;align-items:center}
+ .pool-tank:hover{background:rgba(255,212,84,.08);box-shadow:0 0 0 1.5px #ffd454}
+ .pool-tank svg{width:260px;height:auto;display:block;margin:0 auto}
+ .pool-tank .tank-stats{font-size:11.5px}
+ .pool-empty{color:#5c6650;font-size:15px;padding:20px}
+</style></head><body>
+
+<div class="sec-title">出战<span class="sortbtns" id="sortBtns"></span></div>
+<div class="slots" id="deployRow"></div>
+
+<div class="lower">
+  <div class="cur-box">
+    <div class="cur-name" id="curName"></div>
+    <div class="cur-tank" id="curTank"></div>
+  </div>
+  <div class="pool" id="pool"></div>
+</div>
+
+<script src="src/avatar.js"></script>
+<script src="src/tanksvg.js"></script>
+<script src="src/tankcard.js"></script>
+<script>
+(function(){
+  // 德军18型数值(穿深200/装甲总和/速度) 取自 data/坦克数据.csv
+  var TYPES=[
+    {name:'4号D型',pen:55,armor:470,spd:'42（7）',cls:'中坦克',turret:'旋转炮',tTS:[37, 40, 37],tDef:[33, 25, 23],hTS:[60, 80, 60],hDef:[33, 20, 22],penArr:[55, 46, 38, 30, 22]},
+    {name:'3号突击炮E型',pen:55,armor:533,spd:'40（7）',cls:'突击炮',turret:'固定炮',tTS:[20, 30, 20],tDef:[85, 30, 30],hTS:[60, 80, 60],hDef:[55, 30, 33],penArr:[55, 46, 38, 30, 22]},
+    {name:'3号G型',pen:60,armor:515,spd:'40（7）',cls:'中坦克',turret:'旋转炮',tTS:[35, 42, 35],tDef:[34, 37, 33],hTS:[60, 80, 60],hDef:[36, 30, 33],penArr:[60, 48, 36, 24, 12]},
+    {name:'3号突击炮F型',pen:100,armor:533,spd:'40（7）',cls:'突击炮',turret:'固定炮',tTS:[20, 30, 20],tDef:[85, 30, 30],hTS:[60, 80, 60],hDef:[55, 30, 33],penArr:[100, 85, 70, 55, 40]},
+    {name:'3号J型',pen:75,armor:584,spd:'40（7）',cls:'中坦克',turret:'旋转炮',tTS:[35, 42, 35],tDef:[57, 37, 33],hTS:[60, 80, 60],hDef:[60, 30, 55],penArr:[75, 60, 45, 30, 15]},
+    {name:'黄鼠狼II',pen:120,armor:381,spd:'40（7）',cls:'自走炮',turret:'固定炮',tTS:[35, 40, 35],tDef:[18, 16, 0],hTS:[50, 70, 50],hDef:[38, 15, 14],penArr:[120, 102, 84, 66, 48]},
+    {name:'4号F型',pen:100,armor:540,spd:'40（7）',cls:'中坦克',turret:'旋转炮',tTS:[37, 43, 37],tDef:[55, 37, 34],hTS:[60, 80, 60],hDef:[55, 20, 22],penArr:[100, 85, 70, 55, 40]},
+    {name:'3号突击炮G型',pen:120,armor:647,spd:'40（7）',cls:'突击炮',turret:'固定炮',tTS:[20, 30, 20],tDef:[136, 34, 30],hTS:[60, 80, 60],hDef:[88, 34, 55],penArr:[120, 102, 84, 66, 48]},
+    {name:'4号H型',pen:120,armor:616,spd:'38（6）',cls:'中坦克',turret:'旋转炮',tTS:[37, 43, 37],tDef:[88, 37, 34],hTS:[60, 80, 60],hDef:[88, 30, 22],penArr:[120, 102, 84, 66, 48]},
+    {name:'4号驱逐车',pen:160,armor:645,spd:'35（6）',cls:'突击炮',turret:'固定炮',tTS:[10, 15, 10],tDef:[120, 52, 33],hTS:[60, 80, 60],hDef:[120, 52, 33],penArr:[160, 136, 112, 88, 64]},
+    {name:'豹D型',pen:160,armor:801,spd:'55（9）',cls:'中坦克',turret:'旋转炮',tTS:[49, 51, 49],tDef:[88, 56, 58],hTS:[72, 105, 72],hDef:[93, 56, 52],penArr:[160, 136, 112, 88, 64]},
+    {name:'犀牛',pen:200,armor:466,spd:'40（7）',cls:'自走炮',turret:'固定炮',tTS:[50, 60, 50],tDef:[13, 11, 11],hTS:[60, 80, 60],hDef:[26, 22, 23],penArr:[200, 180, 160, 140, 120]},
+    {name:'豹G型',pen:160,armor:874,spd:'55（9）',cls:'中坦克',turret:'旋转炮',tTS:[49, 51, 49],tDef:[121, 56, 58],hTS:[72, 105, 72],hDef:[124, 65, 52],penArr:[160, 136, 112, 88, 64]},
+    {name:'猎豹',pen:200,armor:809,spd:'55（9）',cls:'突击炮',turret:'固定炮',tTS:[20, 28, 20],tDef:[128, 65, 54],hTS:[72, 105, 72],hDef:[128, 65, 52],penArr:[200, 180, 160, 140, 120]},
+    {name:'虎I',pen:140,armor:1027,spd:'38（6）',cls:'重坦克',turret:'旋转炮',tTS:[63, 67, 63],tDef:[110, 80, 80],hTS:[77, 115, 77],hDef:[125, 80, 90],penArr:[140, 126, 112, 98, 84]},
+    {name:'象式',pen:200,armor:1305,spd:'20（3）',cls:'突击炮',turret:'固定炮',tTS:[65, 75, 65],tDef:[240, 104, 96],hTS:[80, 120, 80],hDef:[220, 80, 80],penArr:[200, 180, 160, 140, 120]},
+    {name:'虎王',pen:200,armor:1305,spd:'38（6）',cls:'重坦克',turret:'旋转炮',tTS:[63, 75, 63],tDef:[203, 96, 96],hTS:[80, 120, 80],hDef:[225, 100, 104],penArr:[200, 180, 160, 140, 120]},
+    {name:'猎虎',pen:200,armor:1389,spd:'20（3）',cls:'突击炮',turret:'固定炮',tTS:[65, 75, 65],tDef:[287, 100, 88],hTS:[80, 120, 80],hDef:[225, 100, 104],penArr:[200, 190, 180, 170, 160]}
+  ];
+  var byType={}; TYPES.forEach(function(t){ byType[t.name]=t; });
+
+  // 车队(每型一辆): 初始分配给出战10人, 其余在待选池(虎I/虎王按军衔门槛才可见)
+  var fleet={}; TYPES.forEach(function(t){ fleet[t.name]={type:t.name,holder:null}; });
+
+  var DEPLOY=[
+    {name:'李铁山',hr:86,ag:78,es:70,td:24},
+    {name:'王铁柱',hr:63,ag:58,es:66,td:13},
+    {name:'赵大山',hr:71,ag:66,es:74,td:17},
+    {name:'汉斯·穆勒',hr:92,ag:84,es:63,td:29},
+    {name:'奥托·冯·施密特',hr:81,ag:88,es:79,td:22},
+    {name:'埃里希·诺伊曼',hr:74,ag:69,es:71,td:15},
+    {name:'卡尔·布劳恩',hr:68,ag:60,es:82,td:11}
+  ];
+  var ROOKIE_NAMES=['格哈德·蒂默','瓦尔特·布鲁克','鲁道夫·哈克'];
+  function randInt(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
+  // 不足10人自动补满新兵(虚线框)
+  for(var ri=0;DEPLOY.length<10;ri++)
+    DEPLOY.push({name:ROOKIE_NAMES[ri%ROOKIE_NAMES.length],hr:randInt(35,45),ag:randInt(35,45),es:randInt(35,50),td:0,rookie:true});
+  // 初始配车: 每人一辆互不重复
+  var INIT_TANKS=['4号D型','3号G型','3号J型','4号F型','4号H型','豹D型','豹G型','3号突击炮E型','3号突击炮F型','黄鼠狼II'];
+  DEPLOY.forEach(function(p,i){ p.tank=INIT_TANKS[i]; fleet[p.tank].holder=p; });
+
+  var selPerson=DEPLOY[0]; // 进页自动选中第一人
+
+  var tankCardHTML = window.TankCard.tankCardHTML; // 坦克卡组件(src/tankcard.js)
+  function tankEl(typeName,width){
+    var t=TankSVG.byName(typeName);
+    return t?TankSVG.wrapSVG(t,undefined,width):'';
+  }
+
+  // 自适应卡宽(参照人员页)
+  function cardWidth(container){
+    var W=(container?container.clientWidth:document.body.clientWidth-60)-17;
+    var cw=Math.floor((W-8*9)/10);
+    if(cw<100) cw=Math.floor((W-8*4)/5);
+    return Math.max(100,cw);
+  }
+
+  function renderRow(){
+    var el=document.getElementById('deployRow');
+    var w=cardWidth(el);
+    el.innerHTML='';
+    DEPLOY.forEach(function(p){
+      var holder=document.createElement('div');
+      holder.innerHTML=CrewAvatar.crewCardHTML(p,w);
+      var root=holder.firstElementChild;
+      if(p.rookie){ root.classList.add('rookie'); var tag=document.createElement('span'); tag.className='rookie-tag'; tag.textContent='新兵'; root.appendChild(tag); }
+      if(p===selPerson) root.classList.add('sel-person');
+      root.addEventListener('click',function(){ selPerson=p; renderAll(); });
+      el.appendChild(root);
+    });
+  }
+  function renderCurrent(){
+    var p=selPerson, t=byType[p.tank];
+    document.getElementById('curName').textContent=p.name+' · '+CrewAvatar.rankNameFromTd(p.td);
+    document.getElementById('curTank').innerHTML=tankCardHTML(t,340);
+  }
+  // 待选池: 按坦克等级表登场等级(虎I Lv10/虎王 Lv14)与所选人装备等级(军衔×2)取最多5辆, 虎I/虎王优先包含
+  var DEBUT={'4号D型':0,'3号突击炮E型':1,'3号G型':2,'3号J型':3,'4号F型':5,'3号突击炮F型':7,'4号H型':8,'黄鼠狼II':9,'3号突击炮G型':9,'豹D型':10,'虎I':10,'豹G型':11,'4号驱逐车(Lang)':13,'犀牛':13,'象式':14,'虎王':14,'猎豹':15,'猎虎':16};
+  function renderPool(){
+    var pool=document.getElementById('pool');
+    var equipLv=Math.min(17,CrewAvatar.rankIdFromTd(selPerson.td)*2);
+    var eligible=TYPES.filter(function(t){ return t.name!==selPerson.tank&&(DEBUT[t.name]||0)<=equipLv; }) // 型号备选: 不按实例数量占用, 排除所选人当前车型
+      .sort(function(a,b){return (DEBUT[b.name]||0)-(DEBUT[a.name]||0);});
+    var chosen=[];
+    ['虎王','虎I'].forEach(function(n){ var t=eligible.find(function(x){return x.name===n;}); if(t) chosen.push(t); });
+    eligible.forEach(function(t){ if(chosen.length<5&&chosen.indexOf(t)<0) chosen.push(t); });
+    chosen.sort(function(a,b){return (DEBUT[b.name]||0)-(DEBUT[a.name]||0);});
+    pool.innerHTML='';
+    chosen.forEach(function(t){
+      var d=document.createElement('div');
+      d.className='pool-tank';
+      d.innerHTML=tankCardHTML(t,260);
+      d.addEventListener('click',function(){ assignTank(t.name); });
+      pool.appendChild(d);
+    });
+    if(!chosen.length) pool.innerHTML='<div class="pool-empty">暂无可选坦克</div>';
+  }
+  function assignTank(typeName){
+    selPerson.tank=typeName; // 型号可重复选用: 不占用数量, 旧配车由新选择覆盖(不回池问题不适用)
+    renderAll();
+  }
+  function renderAll(){ renderRow(); renderCurrent(); renderPool(); }
+  renderAll();
+  requestAnimationFrame(function(){ renderAll(); });
+
+  // 排序按钮(同人员页): 4属性, 首次→升序再点←降序, 箭头在按钮上方
+  var sortState={key:null,dir:1};
+  var host=document.getElementById('sortBtns');
+  ['hr','ag','es','td'].forEach(function(k){
+    var b=document.createElement('button');
+    b.className='sortbtn'; b.setAttribute('data-key',k);
+    b.innerHTML={hr:'射击精度',ag:'反应速度',es:'健壮强度',td:'击破数量'}[k]+'<span class="arr"></span>';
+    b.addEventListener('click',function(ev){
+      ev.stopPropagation();
+      if(sortState.key===k) sortState.dir*=-1; else { sortState.key=k; sortState.dir=1; }
+      DEPLOY.sort(function(a,b2){ return ((+a[k]||0)-(+b2[k]||0))*sortState.dir; });
+      host.querySelectorAll('.sortbtn').forEach(function(x){
+        x.querySelector('.arr').textContent = x===b ? (sortState.dir>0?'→':'←') : '';
+      });
+      renderAll();
+    });
+    host.appendChild(b);
+  });
+
+  var resizeTimer=null;
+  window.addEventListener('resize',function(){
+    clearTimeout(resizeTimer);
+    resizeTimer=setTimeout(renderAll,150);
+  });
+})();
+</script></body></html>

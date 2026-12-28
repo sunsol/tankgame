@@ -1,0 +1,16 @@
+/* 坦克数据卡样式(配合 src/tankcard.js 的 TankCard.tankCardHTML), 尺寸由内联 --tw(卡宽px)驱动, 内部尺寸用 em; 通栏格子线 */
+.tank-card{width:var(--tw);font-size:calc(var(--tw)/10);margin:0 auto;text-align:center;border:1.5px solid #5e6d52;border-radius:6px;overflow:hidden;background:#161c14;display:flex;flex-direction:column;font-family:"PingFang SC","Microsoft YaHei",sans-serif;color:#e3dfc8;box-sizing:border-box}
+.tc-top{display:grid;grid-template-columns:repeat(3,1fr)}
+.tc-bottom{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid #3d4835}
+.tc-val{font-family:ui-monospace,monospace;font-size:.66em;color:#e8e2c8;cursor:default;padding:.2em 0;text-align:center;border-right:1px solid #3d4835;border-bottom:1px solid #3d4835}
+.tc-val:last-child{border-right:none}
+.tc-bottom .tc-val{border-bottom:none}
+.tc-img{flex:1;display:flex;align-items:center;border-bottom:1px solid #3d4835}
+.tc-img svg{width:100%;height:auto;display:block}
+.tc-pen{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid #3d4835;overflow:hidden}
+.tc-pen span{font-family:ui-monospace,monospace;font-size:.72em;padding:.28em 0;border-right:1px solid #3d4835;background:#1a2017}
+.tc-pen span:last-child{border-right:none}
+.tc-name{font-size:1.25em;font-weight:900;letter-spacing:.14em;padding:.22em 0;color:#ffe9a8;border-bottom:1px solid #3d4835}
+.tc-meta{display:grid;grid-template-columns:1fr 1fr 1fr;overflow:hidden}
+.tc-meta span{font-size:.56em;padding:.3em 0;border-right:1px solid #3d4835;background:#1a2017;white-space:nowrap}
+.tc-meta span:last-child{border-right:none}

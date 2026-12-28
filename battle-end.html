@@ -11,7 +11,7 @@
  .side-char.friendly{color:#4ade80}.side-char.enemy{color:#f43f5e}
  .tankrows{display:flex;flex-direction:column;gap:16px;flex:1}
  .tankrow{display:flex;flex-wrap:wrap;gap:16px 14px;width:100%;justify-content:flex-start}
- .tankrow svg{height:80px;width:auto;display:block}
+ .tankrow svg{width:180px;height:auto;display:block}
  .side-divider{border:none;border-top:1px solid #3d4835;margin:12px 0}
  .tankcell{position:relative;transition:filter .22s,opacity .22s}
  .tankcell.destroyed{filter:grayscale(.35) brightness(.72);opacity:.55}
@@ -145,7 +145,7 @@
   const destroyedSet=new Set(), wreckSet=new Set(); // 供缩放重排时保留状态
   function cell(name, cls){
     const t=TankSVG.byName(name);
-    return '<div class="tankcell'+(cls?' '+cls:'')+'">'+TankSVG.wrapSVG(t,undefined,170)+'</div>';
+    return '<div class="tankcell'+(cls?' '+cls:'')+'">'+TankSVG.wrapSVG(t,undefined,180)+'</div>';
   }
   function renderTanks(elId, names, kind){
     var el=document.getElementById(elId);
