@@ -18,14 +18,19 @@
  .crew-bar.arrow{border:none;background:transparent;overflow:visible}
  .crew-bar i.arrowfill{background:#ffe98a!important;clip-path:polygon(50% 0,100% 38%,68% 38%,68% 100%,32% 100%,32% 38%,0 38%);filter:drop-shadow(0 0 .3em #ffd454)}
  .crew-attrs{padding-top:.55em;gap:.75em}
+ .next-btn{display:block;margin:34px auto 0;background:#f0a830;color:#181409;border:1px solid #ffd070;border-radius:4px;padding:11px 44px;font-size:18px;font-weight:800;cursor:pointer}
 </style></head><body>
 <div class="title">晋升</div>
 <div class="list" id="promoteList"></div>
 
 <script src="src/avatar.js"></script>
 <script src="src/tanksvg.js"></script>
+<script src="src/campaign-data.js?v=7"></script>
+<script src="src/campaign.js?v=7"></script>
 <script>
 (function(){
+  const SAVE=Campaign.enter('promote');
+  const REAL=SAVE?SAVE.report.promotions:null;
   // 解析地址参数 ?n 或 ?n=3（默认 3 人，范围 1~20）
   const raw = location.search.replace(/^\?/, '').trim();
   let n = 3;
@@ -36,7 +41,7 @@
     const nv = Q.get('n');
     if (nv && /^\d+$/.test(nv)) n = parseInt(nv, 10);
   }
-  n = Math.max(1, Math.min(20, n || 3));
+  n = REAL ? REAL.length : Math.max(1, Math.min(20, n || 3));
 
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const randInt = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
@@ -67,17 +72,25 @@
 
   for (let i = 0; i < n; i++) {
     const pair = PAIRS[i % PAIRS.length];
-    const name = NAMES[i] || ('队员' + (i + 1));
+    let oldPerson, newPerson, ups;
+    if (REAL) {
+      oldPerson = Object.assign({}, REAL[i].old);
+      CrewAvatar.ensureDNA(oldPerson);
+      newPerson = Object.assign({}, REAL[i].now, { dna: oldPerson.dna });
+      ups = REAL[i].up;
+    } else {
+      let upAttr, upDelta;
+      const name = NAMES[i] || ('队员' + (i + 1));
     const baseHr = randInt(35, 65);
     const baseAg = randInt(35, 65);
     const baseEs = randInt(35, 65);
 
-    const oldPerson = { name, hr: baseHr, ag: baseAg, es: baseEs, td: pair.fromTd };
+    oldPerson = { name, hr: baseHr, ag: baseAg, es: baseEs, td: pair.fromTd };
     CrewAvatar.ensureDNA(oldPerson); // 固定同一张脸
 
-    const upAttr = pick(['hr', 'ag', 'es']);
-    const upDelta = randInt(1, 3);
-    const newPerson = {
+    upAttr = pick(['hr', 'ag', 'es']);
+    upDelta = randInt(1, 3);
+    newPerson = {
       name,
       dna: oldPerson.dna,
       hr: Math.min(100, baseHr + (upAttr === 'hr' ? upDelta : 0)),
@@ -85,6 +98,9 @@
       es: Math.min(100, baseEs + (upAttr === 'es' ? upDelta : 0)),
       td: pair.toTd
     };
+
+      ups = { [upAttr]: upDelta };
+    }
 
     const oldRank = CrewAvatar.rankNameFromTd(oldPerson.td);
     const newRank = CrewAvatar.rankNameFromTd(newPerson.td);
@@ -111,30 +127,36 @@
     newCard.classList.add('promoted');
 
     const bars = newCard.querySelectorAll('.crew-attr');
-    const upIdx = attrOrder.indexOf(upAttr);
-    if (upIdx >= 0 && bars[upIdx]) {
-      bars[upIdx].querySelector('.crew-bar').classList.add('arrow');
-      const fill = bars[upIdx].querySelector('.crew-bar i');
+    attrOrder.forEach((k, idx) => {
+      if (!(ups[k] > 0) || !bars[idx]) return;
+      bars[idx].querySelector('.crew-bar').classList.add('arrow');
+      const fill = bars[idx].querySelector('.crew-bar i');
       fill.classList.add('arrowfill');
-      fill.style.height = Math.min(100, upDelta / 3 * 100) + '%';
-    }
+      fill.style.height = Math.min(100, ups[k] / 6 * 100) + '%';
+      bars[idx].title = '+' + ups[k];
+    });
 
-    // 以中间箭头为轴对称: 两侧各按本侧军衔外加金框坦克(中校~少将配虎I, 中将以上配虎王)
+    // 以中间箭头为轴对称: 两侧各按本侧军衔外加金框坦克(大校/少将可驾虎I, 中将以上配虎王)
     function tankElForRank(rankId){
-      if (rankId < 5) { var ph=document.createElement('div'); ph.className='promote-tank-slot'; return ph; }
+      if (rankId < 6) { var ph=document.createElement('div'); ph.className='promote-tank-slot'; return ph; }
       var el = document.createElement('div');
       el.className = 'promote-tank';
       el.innerHTML = TankSVG.wrapSVG(TankSVG.byName(rankId >= 8 ? '虎王' : '虎I'), undefined, 180);
       return el;
     }
-    row.appendChild(tankElForRank(CrewAvatar.rankIdFromTd(pair.fromTd)));
+    row.appendChild(tankElForRank(CrewAvatar.rankIdFromTd(oldPerson.td)));
     row.appendChild(leftWrap.firstElementChild);
     row.appendChild(mid);
     row.appendChild(newCard);
-    row.appendChild(tankElForRank(CrewAvatar.rankIdFromTd(pair.toTd)));
+    row.appendChild(tankElForRank(CrewAvatar.rankIdFromTd(newPerson.td)));
     list.appendChild(row);
   }
 
-  // 固定单列(不再自动切换两列)
+  if (SAVE) {
+    const b = document.createElement('button');
+    b.textContent = '继续'; b.className = 'next-btn';
+    b.onclick = () => Campaign.advance('promote');
+    document.body.appendChild(b);
+  }
 })();
 </script></body></html>

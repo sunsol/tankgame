@@ -33,6 +33,8 @@
  .crew-card.reveal{opacity:1;transform:none;transition:opacity .22s,transform .22s,filter .25s}
  .crew-bar i{transition:height .32s ease}
  .crew-attrs{padding-top:.95em;gap:.85em}
+ .crew-attr{position:relative}
+ .crewgrid{flex-wrap:wrap}
 </style></head><body>
 <div class="verdict" id="verdict">完胜</div>
 
@@ -44,8 +46,12 @@
 
 <script src="src/avatar.js"></script>
 <script src="src/tanksvg.js"></script>
+<script src="src/campaign-data.js?v=7"></script>
+<script src="src/campaign.js?v=7"></script>
 <script>
 (function(){
+  const SAVE=Campaign.enter('battle-end'), REP=SAVE&&SAVE.report;
+  let finished=false;
   const Q=new URLSearchParams(location.search);
   const STATIC=Q.has('static');
   if(STATIC){const st=document.createElement('style');st.textContent='*{transition:none!important;animation:none!important}';document.head.appendChild(st);}
@@ -119,7 +125,8 @@
     win:{label:'胜利',color:'#a8c284',team:0,kill:0},
     lose:{label:'失败',color:'#f43f5e',team:0,kill:0}
   };
-  const tier=TIERS[preset]||TIERS.perfect;
+  let tier=TIERS[preset]||TIERS.perfect;
+  if(REP){ preset=REP.tier; tier={label:REP.retreat?'撤退':REP.label,color:TIERS[REP.tier].color}; }
 
   // ---- 敌我坦克名单 ----
   const POOLS={
@@ -128,16 +135,16 @@
     de:['4号D型','3号突击炮E型','3号G型','3号J型','4号F型','3号突击炮F型','黄鼠狼II','4号H型','3号突击炮G型','豹D型','豹G型','4号驱逐车(Lang)','犀牛','象式','猎豹','虎I','虎王','猎虎']
   };
   const cycle=(pool,n)=>Array.from({length:n},(_,i)=>pool[i%pool.length]);
-  const enemyNames=cycle(POOLS[faction],enemyTotal);
-  const allyNames=cycle(POOLS.de,allyTotal);
+  const enemyNames=REP?REP.enemyNames:cycle(POOLS[faction],enemyTotal);
+  const allyNames=REP?REP.cards.map(c=>c.tank):cycle(POOLS.de,allyTotal);
 
-  const destroyedOrder=shuffle(enemyNames.map((_,i)=>i)).slice(0,enemyDestroyed);
+  const destroyedOrder=REP?REP.destroyed:shuffle(enemyNames.map((_,i)=>i)).slice(0,enemyDestroyed);
   const allyShuffle=shuffle(allyNames.map((_,i)=>i));
-  const lostOrder=allyShuffle.slice(0,allyLost);
+  const lostOrder=REP?REP.cards.map((c,i)=>c.fate?i:-1).filter(i=>i>=0):allyShuffle.slice(0,allyLost);
   const lostSet=new Set(lostOrder);
   const aliveList=allyShuffle.slice(allyLost);
   const battleKills=new Array(allyTotal).fill(0);
-  for(let k=0;k<enemyDestroyed;k++){
+  for(let k=0;!REP&&k<enemyDestroyed;k++){
     const t=(Math.random()<0.85&&aliveList.length)?pick(aliveList):randInt(0,allyTotal-1);
     battleKills[t]++;
   }
@@ -167,7 +174,7 @@
   const NAMES=['李铁山','王铁柱','赵大山','汉斯·穆勒','奥托·冯·施密特','约翰·克鲁格','弗里茨·朗格','埃里希·诺伊曼','卡尔·布劳德','维尔纳·基塞尔'];
   const PRIOR_TD=[24,18,12,8,5,3,2,1,0,0];
   const crew=[];
-  for(let i=0;i<allyTotal;i++){
+  for(let i=0;!REP&&i<allyTotal;i++){
     const lost=lostSet.has(i);
     const delta={hr:0,ag:0,es:0};
     let upAttr=null;
@@ -184,6 +191,11 @@
     });
     if(lost&&!crew[i].dead&&!crew[i].wounded) crew[i].wounded=true;
   }
+  if(REP) REP.cards.forEach(c=>{
+    const up=['hr','ag','es'].filter(k=>c.delta[k]>0);
+    crew.push(Object.assign({},c.person,{ups:up,delta:c.delta,battleKills:c.kills,dead:c.fate==='阵亡',wounded:c.fate==='负伤'}));
+  });
+  else crew.forEach(p=>{p.ups=p.upAttr?[p.upAttr]:[];});
   var grid=document.getElementById('crewGrid');
   var cards=[];
   crew.forEach(function(p){
@@ -191,12 +203,12 @@
     holder.innerHTML=CrewAvatar.crewCardHTML(p,150);
     var root=holder.firstElementChild;
     root.classList.add('pre');
-    if(p.upAttr && !p.dead){ // 升级竖条预置为箭头(高度0起步, 动画按点数生长)
-      var bi0=['hr','ag','es','td'].indexOf(p.upAttr);
-      var bar0=root.querySelectorAll('.crew-attr')[bi0];
+    if(!p.dead) p.ups.forEach(function(k){ // 升级竖条预置为箭头(高度0起步, 动画按点数生长)
+      var bar0=root.querySelectorAll('.crew-attr')[['hr','ag','es','td'].indexOf(k)];
       bar0.querySelector('.crew-bar').classList.add('arrow');
       var f0=bar0.querySelector('.crew-bar i'); f0.classList.add('arrowfill'); f0.style.height='0%';
-    }
+      var n=document.createElement('span'); n.className='crew-upnum'; n.textContent='+'+p.delta[k]; bar0.appendChild(n);
+    });
     grid.appendChild(root);
     cards.push({p:p,root:root});
   });
@@ -247,7 +259,8 @@
         var bars=root.querySelectorAll('.crew-attr');
         order.forEach(function(k,bi){
           var fill=bars[bi].querySelector('.crew-bar i');
-          if(k===p.upAttr){
+          if(p.ups.indexOf(k)>=0){
+            var num=bars[bi].querySelector('.crew-upnum'); if(num) num.classList.add('on');
             bars[bi].querySelector('.crew-bar').classList.add('arrow');
             fill.classList.add('arrowfill');
             var targetPct=Math.min(100,p.delta[k]/3*100); // 箭头长短表示升级点数(1/2/3点=33%/67%/100%)
@@ -260,11 +273,14 @@
       }
       await wait(180);
     }
+    finished=true;
+    if(REP){ const h=document.createElement('div'); h.textContent='点击任意处继续'; h.style.cssText='text-align:center;margin:28px 0;color:#9ea389;font-size:18px'; document.body.appendChild(h); }
   }
   play();
 
   // 点击任意处返回测试页(保留参数)
   document.addEventListener('click',function(){
+    if(REP){ if(finished) Campaign.advance('battle-end'); return; }
     location.href='battle-test.html?'+Q.toString();
   });
 })();

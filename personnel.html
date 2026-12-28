@@ -2,6 +2,7 @@
 <title>人员管理</title>
 <link rel="stylesheet" href="styles/avatar.css">
 <style>
+ [hidden]{display:none!important}
  body{margin:0;padding:26px 30px 50px;background:#141812;color:#e3dfc8;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
  .sec-title{font-size:30px;font-weight:900;color:#ffd454;letter-spacing:.12em;margin:26px 0 14px}
  .sec:first-of-type .sec-title{margin-top:2px}
@@ -15,16 +16,23 @@
  .crew-card.swap-sel{border-color:#ffd454!important;box-shadow:0 0 14px rgba(255,212,84,.55)}
  .crew-card.dead{filter:grayscale(1) brightness(.62)}
  .wound-cross{position:absolute;top:-.35em;right:-.35em;width:1.15em;height:1.15em;line-height:1.15em;text-align:center;font-size:1em;font-weight:900;color:#fff;background:#d92b2b;border-radius:50%;z-index:5}
+ .next-btn{display:block;margin:34px auto 0;background:#f0a830;color:#181409;border:1px solid #ffd070;border-radius:4px;padding:11px 44px;font-size:18px;font-weight:800;cursor:pointer}
+ .next-btn:disabled{opacity:.4;cursor:default}
+ .note{color:#e8a838;text-align:center;margin-top:24px;min-height:1.2em}
 </style></head><body>
 
 <div class="sec"><div class="sec-title">出战<span class="sortbtns" data-row="deploy"></span></div><div class="slots" id="deployRow"></div></div>
 <div class="sec"><div class="sec-title">备战<span class="sortbtns" data-row="reserve"></span></div><div class="slots" id="reserveRow"></div></div>
 <div id="medicalSec"></div>
 <div id="deadSec"></div>
+<div id="foot" hidden><div class="note" id="note"></div><button class="next-btn" id="drop" style="background:#8a3a30;color:#fff">除役所选后备队员</button><button class="next-btn" id="next">继续</button></div>
 
 <script src="src/avatar.js"></script>
+<script src="src/campaign-data.js?v=7"></script>
+<script src="src/campaign.js?v=7"></script>
 <script>
 (function(){
+  var SAVE=Campaign.enter('personnel');
   var DEPLOY=[
     {name:'李铁山',hr:86,ag:78,es:70,td:24},
     {name:'王铁柱',hr:63,ag:58,es:66,td:13},
@@ -57,6 +65,24 @@
     {name:'阿尔伯特·凯塞林',hr:60,ag:57,es:63,td:9},
     {name:'约阿希姆·派普',hr:46,ag:50,es:44,td:4}
   ];
+
+  if(SAVE){
+    DEPLOY=Campaign.deployed(SAVE); RESERVE=Campaign.reserve(SAVE);
+    WOUNDED=SAVE.crew.filter(function(p){return p.status==='wounded';});
+    DEAD=SAVE.crew.filter(function(p){return p.status==='dead';});
+    // 出战不足10人时先用后备补齐
+    while(DEPLOY.length<Campaign.MAX_DEPLOY&&RESERVE.length) DEPLOY.push(RESERVE.shift());
+  }
+  function persist(){
+    if(!SAVE) return;
+    SAVE.deploy=DEPLOY.map(function(p){return p.id;});
+    Campaign.save(SAVE);
+    var over=RESERVE.length-Campaign.MAX_RESERVE;
+    document.getElementById('note').textContent=over>0?'后备超过 '+Campaign.MAX_RESERVE+' 人，还需除役 '+over+' 人（点选后备队员后除役）':'';
+    document.getElementById('drop').hidden=over<=0;
+    document.getElementById('drop').disabled=!(sel&&sel.row==='reserve');
+    document.getElementById('next').disabled=over>0;
+  }
 
   function cardEl(person,width,opts){
     opts=opts||{};
@@ -98,6 +124,7 @@
     renderRow('reserveRow',RESERVE,'reserve');
     renderSide('medicalSec',WOUNDED,'医疗',function(p){return cardEl(p,cardWidth(document.getElementById('medicalRow')),{wounded:true});});
     renderSide('deadSec',DEAD,'死亡',function(p){ var w=Math.max(100,cardWidth(document.getElementById('deadRow'))-30); return cardEl(p,w,{dead:true}); });
+    persist();
   }
   function renderSide(secId, arr, title, make){
     var sec=document.getElementById(secId);
@@ -113,6 +140,16 @@
     var B=row==='deploy'?DEPLOY:RESERVE;
     var t=A[sel.idx]; A[sel.idx]=B[idx]; B[idx]=t;
     sel=null; renderAll();
+  }
+  if(SAVE){
+    document.getElementById('foot').hidden=false;
+    document.getElementById('next').onclick=function(){ Campaign.advance('personnel'); };
+    document.getElementById('drop').onclick=function(){
+      if(!sel||sel.row!=='reserve') return;
+      var p=RESERVE[sel.idx];
+      if(!confirm('确定让 '+p.name+' 除役？')) return;
+      p.status='discharged'; RESERVE.splice(sel.idx,1); sel=null; renderAll();
+    };
   }
   renderAll();
   requestAnimationFrame(function(){ renderAll(); }); // 布局稳定(滚动条出现)后按最终宽度重排一次

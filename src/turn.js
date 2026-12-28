@@ -1,10 +1,14 @@
-/* 本文件由原 game.html 按编号分区机械拆出，加载顺序见 index.html；共享全局作用域，勿单独改名变量。 */
+/* 本文件由原 game.html 按编号分区机械拆出，加载顺序见 battle.html；共享全局作用域，勿单独改名变量。 */
 /**
  * ================ 8. 回合流程（同时移动 + 规划开火） ================
  */
 const wait=ms=>new Promise(r=>setTimeout(r,reduce?Math.min(ms,40):ms));
 function checkHQWin(){
  if(hqIdx<0||over)return false;
+ if(CAMPAIGN&&Campaign.stage(CAMPAIGN.battle.stage).type==='defense'){
+  if(!units.some(u=>u.hp>0&&u.side&&u.at===hqIdx))return false;
+  over='lose';phase='plan';busy=false;msg='总部被敌军占领，防守失败。';return true;
+ }
  const u=units.find(u=>u.hp>0&&!u.side&&u.at===hqIdx);
  if(!u)return false;
  const wnd=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='负伤').length;
@@ -175,7 +179,7 @@ async function fire(a,t){
  }else if(!alive(0).length){
   const wnd=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='负伤').length;
   const kia=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='阵亡').length;
-  over='lose';msg=`全队被击毁（车长负伤 ${wnd}，阵亡 ${kia}）。点“重新开始”。`;
+  over='lose';msg=`全队被击毁（车长负伤 ${wnd}，阵亡 ${kia}）。`+(CAMPAIGN?'':'点“重新开始”。');
  }
  $('info').innerHTML=msg;if(over){busy=false;ui();return}await wait(620);
 }
@@ -223,7 +227,7 @@ async function act(){
  else if(phase==='fire'&&!fireRunning){let n=0;for(const u of alive(0)){const b=bestTarget(u);if(b){firePlan.set(u,b.t);n++}}msg=`参谋已为 ${n} 辆我方车规划射击目标，检查后点“开始开火”。`;ui()}
 }
 function go(){
- if(over)return start(mission);if(busy)return;
+ if(over){if(CAMPAIGN)return Campaign.advanceToReport();return start(mission)}if(busy)return;
  if(phase==='deploy'){
   if(!alive(1).length){msg='这张地图没有敌军，请先在“地图编辑器”中添加敌军。';return ui()}
   phase='plan';mode='normal';sel=new Set();clearCaches();ensureValidMode();msg='第 1 回合，下达移动命令。';return ui();

@@ -1,4 +1,4 @@
-/* 本文件由原 game.html 按编号分区机械拆出，加载顺序见 index.html；共享全局作用域，勿单独改名变量。 */
+/* 本文件由原 game.html 按编号分区机械拆出，加载顺序见 battle.html；共享全局作用域，勿单独改名变量。 */
 /**
  * ================ 11. 输入与地图编辑器 ================
  */
@@ -53,7 +53,6 @@ $('open').onclick=()=>{const o=$('more').hidden;$('more').hidden=!o;document.que
 $('zin').onclick=()=>zoom(1.3);$('zout').onclick=()=>zoom(1/1.3);$('home').onclick=home;
 $('restart').onclick=()=>start(mission);$('mission').onchange=e=>{const v=e.target.value;start(v);e.target.blur()};
 $('editor').onclick=()=>enterEdit(custom);
-$('loadmap').onclick=()=>{fileTarget='game';$('mapfile').value='';$('mapfile').click()};
 $('ejsonin').onclick=()=>{fileTarget='edit';$('mapfile').value='';$('mapfile').click()};
 $('mapfile').onchange=e=>{if(e.target.files?.length)loadMapFiles(e.target.files,fileTarget)};
 $('ejsonout').onclick=()=>{

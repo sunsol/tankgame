@@ -1,4 +1,4 @@
-/* 本文件由原 game.html 按编号分区机械拆出，加载顺序见 index.html；共享全局作用域，勿单独改名变量。 */
+/* 本文件由原 game.html 按编号分区机械拆出，加载顺序见 battle.html；共享全局作用域，勿单独改名变量。 */
 /**
  * ================ 4. 地图生成、JSON 读写与开局 ================
  */
@@ -45,14 +45,14 @@ function nearestFree(at){
  }
  return cur;
 }
-function start(m){
+function start(m,given){
  gen++;leaveEdit();emptyFx();mode='normal';units=[];hqIdx=-1;const count=[{},{}];
  const add=(t,s,at,face)=>{
   const key=s===1?resolveEnemyTank(t):(Object.hasOwn(TANKS,t)?t:'4号D型');
   count[s][key]=(count[s][key]||0)+1;
   units.push(mkUnit(key,s,at,face,count[s][key]));
  };
- const def=loadMaps()[m]?checkDef(loadMaps()[m]):null;
+ const def=given?checkDef(given):loadMaps()[m]?checkDef(loadMaps()[m]):null;
  if(!def){
   const d=blank(64,64);custom=null;mission='';setSize(d.w,d.h);map=[...d.cells].map(c=>DECODE[c]||'plain');
   map.links=[];zone=new Set();phase='plan';sel=new Set();
@@ -80,7 +80,7 @@ function start(m){
   msg=`已加载“${def.name}”（${zone.size?`布阵区 ${zone.size} 格`:'无布阵区'}，${hasFoe?`敌军 ${alive(1).length} 辆`:'无敌军'}）。可在“地图编辑器”中完善。`;
  }
  sel=new Set(phase==='plan'?[]:alive(0).slice(0,1));refresh();
- fillMissions();try{localStorage.setItem('shahai2-mission',mission)}catch(e){}
+ fillMissions();try{if(!given)localStorage.setItem('shahai2-mission',mission)}catch(e){}
  home();ui();
 }
 function deploy(h){

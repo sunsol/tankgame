@@ -4,7 +4,7 @@
   let renderSeq = 0;
 
   const RANKS = [
-    { id: 0, name: '新兵', group: 'enlisted', level: 0 },
+    { id: 0, name: '列兵', group: 'enlisted', level: 0 },
     { id: 1, name: '少尉', group: 'lt',       level: 1 },
     { id: 2, name: '中尉', group: 'lt',       level: 2 },
     { id: 3, name: '大尉', group: 'lt',       level: 3 },

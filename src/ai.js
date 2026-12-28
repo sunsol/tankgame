@@ -1,11 +1,12 @@
-/* 本文件由原 game.html 按编号分区机械拆出，加载顺序见 index.html；共享全局作用域，勿单独改名变量。 */
+/* 本文件由原 game.html 按编号分区机械拆出，加载顺序见 battle.html；共享全局作用域，勿单独改名变量。 */
 /**
  * ================ 7. AI（敌军与“参谋代劳”共用） ================
  */
 function aiPlan(u,taken){
  const foes=alive(1-u.side).filter(t=>teamSees(u.side,t.at));u.order=null;u.goals=[];u.squad=null;u.gather=null;u.planned=false;
  const nearest=foes.length?foes.reduce((a,b)=>dist(u.at,a.at)<dist(u.at,b.at)?a:b):null;
- const goal=nearest?nearest.at:known[u.side]??(u.side?zoneCenter():idx(Math.round(col(u.at)*.6+COLS*.2),Math.min(18,ROWS-1)));
+ const assault=u.side&&hqIdx>=0&&CAMPAIGN&&Campaign.stage(CAMPAIGN.battle.stage).type==='defense';
+ const goal=assault?hqIdx:nearest?nearest.at:known[u.side]??(u.side?zoneCenter():idx(Math.round(col(u.at)*.6+COLS*.2),Math.min(18,ROWS-1)));
  const f=field(goal);let best=null,bs=-1e9;
  for(const md of['stop','slow','normal','fast','rev']){
   if(!canShift(u.prevMode,md))continue;
@@ -13,7 +14,7 @@ function aiPlan(u,taken){
   const p=md==='stop'?{ends:new Map([[u.at,{cost:0}]])}:reach(u,md,blockedFor(u,new Set(alive(u.side))));
   for(const [h,e] of p.ends){
    if(taken.has(h)||(md!=='stop'&&h===u.at))continue;
-   const face=md==='stop'?u.face:e.key&7,was=u.mode;u.mode=md;let s=-f[h]*(nearest?.12:.62);
+   const face=md==='stop'?u.face:e.key&7,was=u.mode;u.mode=md;let s=-f[h]*(assault?.62:nearest?.12:.62);
    if(nearest){
     let top=0,danger=0;
     for(const t of foes){const x=shot(u,t,h,face);if(x)top=Math.max(top,x.ev);

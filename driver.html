@@ -3,6 +3,7 @@
 <link rel="stylesheet" href="styles/avatar.css">
 <link rel="stylesheet" href="styles/tankcard.css">
 <style>
+ [hidden]{display:none!important}
  body{margin:0;padding:26px 30px 50px;background:#141812;color:#e3dfc8;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
  .sec-title{font-size:30px;font-weight:900;color:#ffd454;letter-spacing:.12em;margin:6px 0 14px}
  .sortbtns{display:inline-flex;gap:6px;margin-left:18px;vertical-align:middle;padding-top:1.1em}
@@ -29,6 +30,8 @@
  .pool-tank svg{width:260px;height:auto;display:block;margin:0 auto}
  .pool-tank .tank-stats{font-size:11.5px}
  .pool-empty{color:#5c6650;font-size:15px;padding:20px}
+ .next-btn{display:block;margin:34px auto 0;background:#f0a830;color:#181409;border:1px solid #ffd070;border-radius:4px;padding:11px 44px;font-size:18px;font-weight:800;cursor:pointer}
+ .next-btn:disabled{opacity:.4;cursor:default}
 </style></head><body>
 
 <div class="sec-title">出战<span class="sortbtns" id="sortBtns"></span></div>
@@ -41,12 +44,17 @@
   </div>
   <div class="pool" id="pool"></div>
 </div>
+<button class="next-btn" id="next" hidden>继续</button>
 
 <script src="src/avatar.js"></script>
 <script src="src/tanksvg.js"></script>
 <script src="src/tankcard.js"></script>
+<script src="src/campaign-data.js?v=7"></script>
+<script src="src/campaign.js?v=7"></script>
 <script>
 (function(){
+  var SAVE=Campaign.enter('driver');
+  if(SAVE) Campaign.fillRoster(SAVE); // 不足10人补新兵(负伤者本场休息)
   // 德军18型数值(穿深200/装甲总和/速度) 取自 data/坦克数据.csv
   var TYPES=[
     {name:'4号D型',pen:55,armor:470,spd:'42（7）',cls:'中坦克',turret:'旋转炮',tTS:[37, 40, 37],tDef:[33, 25, 23],hTS:[60, 80, 60],hDef:[33, 20, 22],penArr:[55, 46, 38, 30, 22]},
@@ -73,7 +81,7 @@
   // 车队(每型一辆): 初始分配给出战10人, 其余在待选池(虎I/虎王按军衔门槛才可见)
   var fleet={}; TYPES.forEach(function(t){ fleet[t.name]={type:t.name,holder:null}; });
 
-  var DEPLOY=[
+  var DEPLOY=SAVE?Campaign.deployed(SAVE):[
     {name:'李铁山',hr:86,ag:78,es:70,td:24},
     {name:'王铁柱',hr:63,ag:58,es:66,td:13},
     {name:'赵大山',hr:71,ag:66,es:74,td:17},
@@ -85,11 +93,11 @@
   var ROOKIE_NAMES=['格哈德·蒂默','瓦尔特·布鲁克','鲁道夫·哈克'];
   function randInt(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
   // 不足10人自动补满新兵(虚线框)
-  for(var ri=0;DEPLOY.length<10;ri++)
+  for(var ri=0;!SAVE&&DEPLOY.length<10;ri++)
     DEPLOY.push({name:ROOKIE_NAMES[ri%ROOKIE_NAMES.length],hr:randInt(35,45),ag:randInt(35,45),es:randInt(35,50),td:0,rookie:true});
   // 初始配车: 每人一辆互不重复
   var INIT_TANKS=['4号D型','3号G型','3号J型','4号F型','4号H型','豹D型','豹G型','3号突击炮E型','3号突击炮F型','黄鼠狼II'];
-  DEPLOY.forEach(function(p,i){ p.tank=INIT_TANKS[i]; fleet[p.tank].holder=p; });
+  if(!SAVE) DEPLOY.forEach(function(p,i){ p.tank=INIT_TANKS[i]; fleet[p.tank].holder=p; });
 
   var selPerson=DEPLOY[0]; // 进页自动选中第一人
 
@@ -137,6 +145,7 @@
     ['虎王','虎I'].forEach(function(n){ var t=eligible.find(function(x){return x.name===n;}); if(t) chosen.push(t); });
     eligible.forEach(function(t){ if(chosen.length<5&&chosen.indexOf(t)<0) chosen.push(t); });
     chosen.sort(function(a,b){return (DEBUT[b.name]||0)-(DEBUT[a.name]||0);});
+    if(SAVE) chosen=Campaign.tankOptions(SAVE,selPerson).filter(function(n){return n!==selPerson.tank;}).map(function(n){return byType[n];}); // 战役: 按累计场数+军衔
     pool.innerHTML='';
     chosen.forEach(function(t){
       var d=document.createElement('div');
@@ -148,10 +157,15 @@
     if(!chosen.length) pool.innerHTML='<div class="pool-empty">暂无可选坦克</div>';
   }
   function assignTank(typeName){
-    selPerson.tank=typeName; // 型号可重复选用: 不占用数量, 旧配车由新选择覆盖(不回池问题不适用)
+    selPerson.tank=typeName;
+    if(SAVE) Campaign.save(SAVE); // 型号可重复选用: 不占用数量, 旧配车由新选择覆盖(不回池问题不适用)
     renderAll();
   }
   function renderAll(){ renderRow(); renderCurrent(); renderPool(); }
+  if(SAVE){
+    var next=document.getElementById('next'); next.hidden=false;
+    next.onclick=function(){ SAVE.deploy=DEPLOY.map(function(p){return p.id;}); Campaign.save(SAVE); Campaign.advance('driver'); };
+  }
   renderAll();
   requestAnimationFrame(function(){ renderAll(); });
 

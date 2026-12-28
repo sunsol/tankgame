@@ -1,4 +1,4 @@
-/* 本文件由原 game.html 按编号分区机械拆出，加载顺序见 index.html；共享全局作用域，勿单独改名变量。 */
+/* 本文件由原 game.html 按编号分区机械拆出，加载顺序见 battle.html；共享全局作用域，勿单独改名变量。 */
 /**
  * ================ 9. 界面与点击逻辑 ================
  */
@@ -96,6 +96,8 @@ function describe(h){
 }
 function ui(){
  if(phase==='edit')return edUI();
+ if(CAMPAIGN&&over)campaignFinish();
+ $('retreat').disabled=busy||!!over||phase==='deploy';
  $('status').textContent=`第 ${turn} 回合 · ${COLS}×${ROWS} · ${{plan:'移动阶段',fire:fireRunning?'开火执行':'开火规划',deploy:'布阵'}[phase]} · 我方 ${alive(0).length} · 敌方 ${alive(1).length}`+(blockWarnings.length?` · ⚠互堵${blockWarnings.length}`:'');
  $('info').innerHTML=msg;
  const list=[...sel].filter(u=>u.hp&&!u.side);
@@ -110,7 +112,7 @@ function ui(){
  }
  $('wp').disabled=busy||!!over||phase!=='plan';
  $('box').disabled=busy||!!over||phase==='fire'||phase==='edit';
- $('go').textContent=over?'重新开始':phase==='deploy'?'开始战斗':phase==='plan'?'执行移动':fireRunning?'开火中…':'开始开火';
+ $('go').textContent=over?(CAMPAIGN?'战斗结算':'重新开始'):phase==='deploy'?'开始战斗':phase==='plan'?'执行移动':fireRunning?'开火中…':'开始开火';
  $('go').disabled=(busy&&!over)||(!over&&phase==='plan'&&(!alive(0).length||!alive(1).length));
  $('auto').disabled=busy||!!over||phase==='deploy'||!alive(0).length;
  $('auto').textContent=phase==='plan'?'参谋代劳':'参谋规划开火';

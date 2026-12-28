@@ -1,4 +1,4 @@
-/* 本文件由原 game.html 按编号分区机械拆出，加载顺序见 index.html；共享全局作用域，勿单独改名变量。 */
+/* 本文件由原 game.html 按编号分区机械拆出，加载顺序见 battle.html；共享全局作用域，勿单独改名变量。 */
 /* 简易 Web Audio 合成开火音效（sfx: 0轻炮, 1中炮, 2重炮） */
 let actx=null;
 function playSfx(lv=1){

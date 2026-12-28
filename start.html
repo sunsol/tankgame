@@ -1,0 +1,48 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>钢铁骑士 · 开始</title>
+<style>
+ body{margin:0;height:100vh;overflow:hidden;background:#141812 url('开始画面.jpg') center/cover no-repeat;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+ #menu{
+   position:absolute;left:66.7%;top:33.3%;transform:translate(-50%,-50%);
+   display:flex;flex-direction:column;align-items:center;gap:30px;
+ }
+ .menu-btn{
+   background:none;border:none;cursor:pointer;
+   font-size:clamp(38px,4.6vw,76px);font-weight:900;font-style:italic;letter-spacing:.24em;
+   color:#ffd454;-webkit-text-stroke:2px rgba(20,12,0,.5);
+   text-shadow:0 3px 0 rgba(90,50,0,.55),0 6px 16px rgba(0,0,0,.7),0 0 26px rgba(255,212,84,.45);
+   animation:startGlow 2.2s ease-in-out infinite;
+ }
+ .menu-btn:hover{transform:scale(1.06)}
+ @keyframes startGlow{0%,100%{text-shadow:0 3px 0 rgba(90,50,0,.55),0 6px 16px rgba(0,0,0,.7),0 0 18px rgba(255,212,84,.3)}50%{text-shadow:0 3px 0 rgba(90,50,0,.55),0 6px 16px rgba(0,0,0,.7),0 0 38px rgba(255,212,84,.65)}}
+</style></head><body>
+<div id="menu">
+  <button id="newBtn" class="menu-btn" type="button" hidden>开始新战役</button>
+  <button id="startGame" class="menu-btn" type="button">开始游戏</button>
+  <button id="contBtn" class="menu-btn" type="button" hidden>继续战役</button>
+</div>
+<script src="src/campaign-data.js?v=7"></script>
+<script src="src/campaign.js?v=7"></script>
+<script>
+(function(){
+  // 与 battle.html「开始战役」(#newgame) 相同: 有未完成存档先确认放弃, 然后新开局跳到 cutscene
+  function startNew() {
+    if (Campaign.load() && !Campaign.load().over && !confirm('放弃当前战役进度，重新开始？')) return;
+    Campaign.newGame();
+    location.href = Campaign.url('cutscene');
+  }
+  document.getElementById('startGame').onclick = startNew;
+  document.getElementById('newBtn').onclick = startNew;
+  // 继续战役: 载入存档进入 cutscene 界面(存档当前页不是 cutscene 时由 enter() 守卫转到应处页面)
+  document.getElementById('contBtn').onclick = function () {
+    location.href = Campaign.url('cutscene');
+  };
+  // 有存档时: 开始游戏位置上下两个按钮(开始新战役在上, 继续战役在下)
+  if (Campaign.load()) {
+    document.getElementById('startGame').hidden = true;
+    document.getElementById('newBtn').hidden = false;
+    document.getElementById('contBtn').hidden = false;
+  }
+})();
+</script></body></html>

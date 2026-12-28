@@ -15,6 +15,9 @@
     color:#2b251c; font:700 2.4cqw/1.7 "Noto Serif SC","Songti SC",SimSun,serif;
   }
   #text p { margin:0; text-align:center; }
+  #scene.novideo { background:#3a3226; }
+  #scene.novideo video { visibility:hidden; }
+  #scene.novideo #text { background:#f3ead2; border-radius:3cqw; }
   #text span { visibility:hidden; }
   #text span.on { visibility:visible; }
   #options { display:none; flex-direction:column; gap:1cqw; width:88%; }
@@ -33,18 +36,56 @@
   <div id="text"><p></p><div id="options"></div></div>
 </div>
 
+<script src="src/campaign-data.js?v=7"></script>
+<script src="src/campaign.js?v=7"></script>
 <script>
+const SAVE = Campaign.enter("cutscene");
 // 对话内容：一项就是气泡里的一页，建议每页不超过 45 个字，\n 换行
-const lines = [
+let lines = [
   "各车注意！\n敌军装甲部队\n正在向我方阵地逼近。",
   "立即占领北面高地，\n绝不能让他们越过这条防线！",
   "还愣着干什么？\n出发！"
 ];
 // 最后全文滚完后在气泡中出现的选项（一个或两个）
-const OPTIONS = [
+let OPTIONS = [
   { text: "立即出发，占领高地！" },
   { text: "先加固防线，再出发！" }
 ];
+// 各地点的简报(战役模式)
+const BRIEF = {
+  "突尼斯": "情报显示，敌军装甲部队\n盘踞在突尼斯城外。",
+  "卡塞林": "下一个战场是卡塞林，\n那是通往南方的咽喉。",
+  "的黎波里": "的黎波里就在前面，\n港口绝不能落入敌手。",
+  "欧盖莱": "敌军在欧盖莱\n构筑了新的防线。",
+  "班加西": "班加西的补给站\n是这一仗的关键。",
+  "加扎拉": "加扎拉防线绵延数十公里，\n注意侧翼！",
+  "托布鲁克": "托布鲁克要塞就在眼前，\n敌人不会轻易放弃。",
+  "哈勒法亚隘口": "哈勒法亚隘口地势险要，\n当心居高临下的炮火。",
+  "马特鲁港": "向马特鲁港推进，\n敌人的重型坦克出现了。",
+  "阿拉曼": "阿拉曼！\n决定沙漠命运的地方。",
+  "亚历山大": "亚历山大港遥遥在望，\n全军压上！",
+  "开罗": "最后的目标——开罗。\n诸位，打完这一仗！"
+};
+if (SAVE) {
+  const last = SAVE.lastResult, st = SAVE.options.map(Campaign.stage);
+  if (SAVE.over === "victory") {
+    lines = ["开罗已经拿下！\n北非战役胜利结束。", "诸位辛苦了。\n你们是沙漠里最好的车组。"];
+    OPTIONS = [{ text: "开始新的战役", restart: true }];
+  } else if (SAVE.over === "gameover") {
+    lines = ["防线崩溃了……\n我军已无力再战。", "战役失败。"];
+    OPTIONS = [{ text: "重新开始战役", restart: true }];
+  } else {
+    lines = [];
+    if (last === "lose") lines.push("进攻受挫。\n敌军正在组织反扑！");
+    else if (last === "win") lines.push("打得漂亮！\n但战斗还远没有结束。");
+    for (const place of new Set(st.map(x => x.place))) lines.push(BRIEF[place]);
+    lines.push("下命令吧，指挥官。");
+    OPTIONS = st.map(x => ({
+      stage: x.id,
+      text: x.type === "attack" ? x.title + "！" : (last === "lose" ? "就地组织" + x.title.slice(0, 2) + "！" : "原地休整，" + x.title + "。")
+    }));
+  }
+}
 const SPEED = 70;                                     // 每个字的间隔（毫秒）
 const PAUSE = { "，":200, "、":150, "。":350, "！":350, "？":350 };  // 标点后多停一会儿
 const LINE_GAP = 650;                                 // 一页打完到下一页的间隔（毫秒）
@@ -53,6 +94,8 @@ const scene = document.getElementById("scene");
 const video = document.getElementById("video");
 const box = document.querySelector("#text p");
 const optsBox = document.getElementById("options");
+video.addEventListener("error", () => scene.classList.add("novideo"));
+if (video.error) scene.classList.add("novideo");
 let index = -1, chars = [], pos = 0, timer = null, autoTimer = null, typing = false, ended = false;
 
 // ---- 打字机音效（WebAudio 合成：带通滤噪脆响 + 锤击滚筒低频）----
@@ -162,6 +205,10 @@ function showOptions() {
       optsBox.querySelectorAll("button").forEach(x => x.classList.remove("picked"));
       b.classList.add("picked");
       scene.dispatchEvent(new CustomEvent("cutscene-choice", { detail: { index: i, text: opt.text } }));
+      if (!SAVE) return;
+      if (opt.restart) { Campaign.newGame(); location.reload(); return; }
+      Campaign.chooseStage(opt.stage);
+      setTimeout(() => { location.href = Campaign.url("battle"); }, 500);
     });
     optsBox.appendChild(b);
   });
@@ -170,6 +217,7 @@ function showOptions() {
 
 function advance() {
   if (ended) return;
+  if (index < 0) { clearTimeout(startTimer); index = 0; return showLine(lines[0]); }
   if (typing) return finish();    // 打字中点击：直接显示整句
   clearTimeout(autoTimer);
   if (index + 1 < lines.length) { index++; showLine(lines[index]); }
@@ -182,7 +230,7 @@ document.addEventListener("keydown", e => {
 });
 
 // 进页面等 1 秒后自动开始播放影片与文字动画
-setTimeout(() => { index = 0; ensureAudio(); showLine(lines[0]); }, 1000);
+const startTimer = setTimeout(() => { index = 0; ensureAudio(); showLine(lines[0]); }, 1000);
 </script>
 </body>
 </html>
