@@ -15,10 +15,6 @@
   };
   const TIER_LABEL = { perfect: '完胜', great: '大胜', mid: '中胜', win: '胜利', lose: '失败' };
   const ATTRS = ['hr', 'ag', 'es'];
-  const NAMES = ['李铁山', '王铁柱', '赵大山', '汉斯·穆勒', '奥托·冯·施密特', '埃里希·诺伊曼', '卡尔·布劳恩', '格哈德·蒂默', '瓦尔特·布鲁克', '鲁道夫·哈克',
-    '约翰·克鲁格', '维尔纳·基塞尔', '弗里茨·朗格', '米歇尔·魏特曼', '海因茨·古德里安', '库尔特·迈耶', '奥托·卡里乌斯', '保罗·豪塞尔', '埃贡·冯·克鲁格', '格奥尔格·施瓦茨',
-    '奥古斯特·雷布', '海因里希·施特拉', '阿尔伯特·凯塞林', '约阿希姆·派普', '恩斯特·巴克曼', '约翰内斯·伯尔特', '弗朗茨·施陶德格', '瓦尔特·克尼普', '阿尔贝特·克尔舍', '赫尔穆特·文多夫',
-    '汉斯·伯克尔', '卡尔·布罗曼', '欧根·沃尔夫', '马丁·施罗伊夫', '威廉·克诺特', '保罗·埃格尔', '库尔特·诺尔', '约瑟夫·布兰德纳', '海因茨·克林', '弗里德里希·朗'];
 
   const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -56,10 +52,15 @@
   const reserve = s => s.crew.filter(p => p.status === 'ok' && !s.deploy.includes(p.id));
   const available = s => s.crew.filter(p => p.status === 'ok').length;
 
+  /* 新兵姓名: 从 data/德语人名.csv 里随机取未用过的 */
+  function newName(s) {
+    const used = new Set(s.crew.map(p => p.name)), free = window.CREW_NAMES.de.filter(n => !used.has(n));
+    return free.length ? pick(free) : '队员' + (s.crew.length + 1);
+  }
   function recruit(s) {
     if (s.crew.length >= MAX_TOTAL) return null;
     const p = {
-      id: s.crew.length + 1, name: NAMES[s.crew.length] || ('队员' + (s.crew.length + 1)),
+      id: s.crew.length + 1, name: newName(s),
       hr: randInt(35, 45), ag: randInt(35, 45), es: randInt(35, 50), td: 0,
       status: 'ok', tank: '4号D型', rookie: true
     };

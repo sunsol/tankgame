@@ -1,0 +1,60 @@
+/* 战场界面: 右栏坦克卡/人员卡、敌方浮动卡、顶栏提示分级。共享全局作用域, 加载于 ui.js 之后。 */
+
+/* 单位的乘员: 战役模式开局时已挂在 u.person; 自由对战没有乘员表, 首次显示时补一个 */
+function crewOf(u){
+ if(!u.person){
+  const list=CREW_NAMES[u.side?'en':'de'],i=(u.side?units:roster).indexOf(u);
+  u.person={name:list[(i*7+3)%list.length],hr:u.skill,ag:u.ag,es:u.st,td:0};
+ }
+ return{...u.person,td:(u.person.td||0)+(u.tp||0)};
+}
+const crewHTML=(u,w)=>CrewAvatar.crewCardHTML(crewOf(u),w);
+function tankHTML(u,w){
+ const T=TANKS[u.type];
+ return TankCard.tankCardHTML({name:u.type,tTS:T.tTS,tDef:T.tDef,hTS:T.hTS,hDef:T.hDef,penArr:T.pen,cls:T.cls,turret:T.fixed?'固定炮':'旋转炮',spd:T.spd},w);
+}
+
+/* 右栏名单: 固定两列, 每屏 10 人 */
+let cardsKey='';
+function renderCards(){
+ const box=$('cards');
+ const status=u=>u.hp?orderText(u):`<span class="${u.cmdr==='阵亡'?'kia':'wnd'}">车长${u.cmdr}</span>`;
+ const next=u=>phase==='deploy'&&!dep.bunkers&&dep.next===u&&!units.includes(u);
+ const key=`${gen}|${box.clientWidth}x${box.clientHeight}|`+roster.map(u=>`${u.name}|${u.tp}|${sel.has(u)}|${next(u)}|${status(u)}`).join();
+ if(key===cardsKey)return;cardsKey=key;
+ const rowH=Math.max(70,Math.min(112,Math.floor((box.clientHeight-4*4)/5))),scroll=box.scrollTop;
+ box.textContent='';box.style.setProperty('--row',rowH+'px');box.style.setProperty('--fs',Math.max(9,Math.min(13,(rowH-10)/6.4))+'px');
+ for(const u of roster){
+  const d=document.createElement('div'),placed=units.includes(u);
+  d.className='slot'+(sel.has(u)||next(u)?' on':'')+(u.hp?'':' dead')+(placed?'':' pending');
+  d.innerHTML=CrewAvatar.crewCardHTML(crewOf(u),160);
+  d.querySelector('.crew-attrs').insertAdjacentHTML('beforeend',`<div class="slot-info">${TANKS[u.type].n}<br>${status(u)}</div>`);
+  if(u.hp)d.onclick=e=>{
+   if(phase==='deploy'){if(placed)focus(u.at);else{dep.next=u;msg=deployHint();ui()}return}
+   pick(u,e.shiftKey);focus(u.at);
+  };
+  box.appendChild(d);
+ }
+ box.scrollTop=scroll;
+}
+new ResizeObserver(()=>{if(units&&phase!=='edit')renderCards()}).observe($('cards'));
+
+/* 鼠标指着坦克(我方或看得见的敌车)时, 在旁边浮出坦克卡和人员卡(每帧由 frame() 调用) */
+let foeKey='';
+function updateFoeCard(){
+ const el=$('foecard'),u=hover!==null&&phase!=='edit'&&!drag&&units.find(o=>o.at===hover&&o.hp);
+ if(!u||!visible(u)){el.hidden=true;return}
+ const key=`${gen}|${u.side}|${units.indexOf(u)}|${u.name}|${u.tp}`;
+ if(key!==foeKey){foeKey=key;el.className=u.side?'foe':'mine';el.innerHTML=tankHTML(u,180)+crewHTML(u,180)}
+ el.hidden=false;
+ const[x,y]=POS[u.at],sx=(x-cam.x)*cam.z,sy=(y-cam.y)*cam.z,gap=cam.z*.8+8;
+ const left=sx+gap+el.offsetWidth<=W?sx+gap:sx-gap-el.offsetWidth;
+ el.style.left=Math.max(4,left)+'px';
+ el.style.top=Math.max(4,Math.min(H-el.offsetHeight-4,sy-el.offsetHeight/2))+'px';
+}
+
+/* 顶栏提示分级: 警告(黄) / 错误(红) / 普通 */
+new MutationObserver(()=>{
+ const el=$('info'),t=el.textContent;
+ el.className=t.includes('⚠')?'warn':/不能|无法|打不到|先选|缺少|没有敌军|不对|失败/.test(t)?'err':'';
+}).observe($('info'),{childList:true,characterData:true,subtree:true});

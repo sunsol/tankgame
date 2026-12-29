@@ -74,7 +74,7 @@ function beginFirePlan(){
  if(!firePlan.size&&!alive(0).some(u=>targetsOf(u).length)){endFire();msg+='（双方均无可开火目标，已自动跳过开火阶段。）';ui();return}
  const first=alive(0).find(u=>targetsOf(u).length);
  shooter=first||null;sel=new Set(first?[first]:[]);pending=null;busy=false;clearCaches();
- msg=first?`开火规划（第 ${turn} 回合）：点我方车辆选射手，或点「框选」(Shift+点车可增减)多选后点同一红圈敌车一并分配；再点同一目标取消分配，未分配的车本回合不开火。全部定好后点“开始开火”。`:'本回合我方没有可射击的目标（无视线或快速移动中）。点“开始开火”跳过我方射击。';
+ msg=first?`开火规划（第 ${turn} 回合）：点我方车辆选射手，或拖框(Shift+点车可增减)多选后点同一红圈敌车一并分配；再点同一目标取消分配，未分配的车本回合不开火。全部定好后点“开始开火”。`:'本回合我方没有可射击的目标（无视线或快速移动中）。点“开始开火”跳过我方射击。';
  ui();
 }
 /* 执行次序：按射手反应 ag 从高到低；同 ag 组内两方交替，每方内部随机抽取，起始方随机 */
@@ -139,7 +139,6 @@ async function fire(a,t){
   a.turretAng=tAng;a.drawTurret=null;
  }
  if(!rotated){await wait(2000);if(my!==gen)return} // 炮塔无需转动(已对准/固定炮)时先等2秒再开火出动画窗, 拉开开火间隔(2秒为待测试值)
-  bubbleSay(a,pickSay(SAY.shoot)); // 射击方气泡
  playSfx(TANKS[a.type].sfx); // 三种炮声按车型 sfx: 0轻炮/1中炮/2重炮
  const hit=Math.random()*100<s.hit;
  let ppt=null,proll=0,resKind='miss',resLine=pickSay(SAY.miss); // 出膛前预掷结果/部位/穿深/台词(供我方开火特写弹窗同步参数, 与下文结算共用同一次随机数)
@@ -164,13 +163,13 @@ async function fire(a,t){
   const pt=ppt;
   // 部位选取已前移至出膛前预掷(见上)
   if(pt.bunker){
-   bubbleSay(t,resLine);v='掩体阻挡';c='#cfe4ff';detail=`命中${pt.label}，未击穿`;
+   bubbleSay(a,resLine);v='掩体阻挡';c='#cfe4ff';detail=`命中${pt.label}，未击穿`;
    fx.push({k:'boom',at:t.at,t0:performance.now(),d:250,r:.32});
    t.hitT0=performance.now();spawnBurst({xy:to,kinds:[['spark',22],['smoke',4]]}); // 掩体挡下: 火花(tank_shot 未击穿同款)
   }else{
    const rolled=proll;
    if(rolled<pt.def){
-    bubbleSay(t,resLine);v='未击穿';c='#cfe4ff';detail=`命中${pt.label}未击穿（穿深 ${Math.round(rolled)} / 装甲 ${pt.def}）`;
+    bubbleSay(a,resLine);v='未击穿';c='#cfe4ff';detail=`命中${pt.label}未击穿（穿深 ${Math.round(rolled)} / 装甲 ${pt.def}）`;
     fx.push({k:'boom',at:t.at,t0:performance.now(),d:250,r:.32});
     t.hitT0=performance.now();spawnBurst({xy:to,kinds:[['spark',26],['smoke',5]]}); // 未击穿: 火花四溅
    }else{
@@ -192,7 +191,7 @@ async function fire(a,t){
    }
   }
  }
- if(!hit){bubbleSay(t,resLine);spawnBurst({xy:missPt,kinds:[['dust',16],['smoke',3]]})} // 被射方气泡: 射偏; 落点扬尘
+ if(!hit){bubbleSay(a,resLine);spawnBurst({xy:missPt,kinds:[['dust',16],['smoke',3]]})} // 射手气泡: 射偏; 落点扬尘
  fx.push({k:'txt',at:t.at,v,c,t0:performance.now(),d:1200});
  msg=`${a.name} → ${t.name}：${detail}`;
  if(!t.hp){t.goals=[];t.order=null;t.planned=false;sel.delete(t);refresh()}
@@ -255,6 +254,7 @@ async function act(){
 function go(){
  if(over){if(CAMPAIGN)return Campaign.advanceToReport();return start(mission)}if(busy)return;
  if(phase==='deploy'){
+  if(!deployDone()){msg=deployHint();return ui()}
   if(!alive(1).length){msg='这张地图没有敌军，请先在“地图编辑器”中添加敌军。';return ui()}
   phase='plan';mode='normal';sel=new Set();clearCaches();ensureValidMode();msg='第 1 回合，下达移动命令。';return ui();
  }

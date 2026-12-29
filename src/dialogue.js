@@ -5,14 +5,16 @@
  */
 const SAY={
  shoot:['开火！','就是现在！','锁定目标！','看准了，一发过去！','装填完毕——放！'],
- miss:['打偏了！','好险，差点中弹！','嘿嘿，没打中！','炮弹擦着过去了！'],
- bunker:['阵地掩体挡住了！','打在掩体上了，车体没事！','碉堡顶住了！'],
- nopen:['没穿！装甲还顶得住！','跳弹了，没事！','命中了……但没穿！'],
+ /* 以下三类来自 data/未命中.txt、弹飞.txt、击毁.txt, 均由射手说 */
+ miss:BATTLE_LINES.miss,
+ bunker:BATTLE_LINES.nopen,
+ nopen:BATTLE_LINES.nopen,
  wounded:['咳……车长负伤！还能动，继续打！','电台……我还活着！'],
- kill:['击毁！确认击毁！','干掉了！','漂亮一发！','目标清除！']
+ kill:BATTLE_LINES.kill
 };
 const pickSay=pool=>pool[(Math.random()*pool.length)|0];
 function bubbleSay(u,text){
  if(!u||!text)return;
- fx.push({k:'bubble',at:u.at,v:text,t0:performance.now(),d:1800,c:u.side?'#ffb09a':'#bff3de',u});
+ fx=fx.filter(f=>!(f.k==='bubble'&&f.u===u)); // 同一辆车只保留最新一句
+ fx.push({k:'bubble',at:u.at,v:text,t0:performance.now(),d:2600,c:u.side?'#ffb09a':'#bff3de',u});
 }

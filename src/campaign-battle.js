@@ -41,12 +41,22 @@ function startCampaignBattle(){
  const crew=Campaign.deployed(s);
  def.me=crew.map(p=>p.tank);def.name=st.title;
  start(st.title,def);
- units.filter(u=>!u.side).forEach((u,i)=>{const p=crew[i];Object.assign(u,{crewId:p.id,name:p.name,skill:p.hr,ag:p.ag,st:p.es})});
+ roster.forEach((u,i)=>{const p=crew[i];Object.assign(u,{crewId:p.id,name:p.name,skill:p.hr,ag:p.ag,st:p.es,person:{...p}})});
+ /* 敌方乘员: hr/ag 按战役表 ±5 浮动(实际参与命中与开火顺序), es/td 随机(td 随关卡递增) */
+ const ri=(a,b)=>a+Math.floor(rnd()*(b-a+1)),clamp100=v=>Math.max(1,Math.min(100,v));
+ const[hr,ag]=ENEMY_CREW_STATS[st.id-1],pool=CREW_NAMES.en.slice();
+ for(const u of units.filter(u=>u.side)){
+  const name=pool.splice(ri(0,pool.length-1),1)[0];
+  const p={name,hr:clamp100(hr+ri(-5,5)),ag:clamp100(ag+ri(-5,5)),es:ri(20,80),td:Math.max(0,Math.min(30,Math.round((st.id-1)/18*15)+ri(-2,2)))};
+  Object.assign(u,{skill:p.hr,ag:p.ag,st:p.es,person:p});
+ }
  $('mission').hidden=$('restart').hidden=$('editor').hidden=true;
- $('retreat').hidden=st.type!=='attack';
+ // 只有输了还能转打本地防守关时才给撤退按钮(与 campaign.js 结算规则一致)
+ $('retreat').hidden=!(st.type==='attack'&&st.next.some(id=>{const n=Campaign.stage(id);return n.type==='defense'&&n.place===st.place}));
+ $('menu').hidden=true;
  $('campaign').hidden=true;
  msg=`<b>第 ${s.battles+1} 战 · ${st.title}</b>（敌军：${b.faction==='uk'?'英军':'美军'}）<br>`+
-  (st.type==='attack'?'进攻：消灭敌军或占领总部。':'防守：守住总部，消灭全部来犯之敌。')+' 放好车辆后点“开始战斗”。';
+  (st.type==='attack'?'进攻：消灭敌军或占领总部。':'防守：守住总部，消灭全部来犯之敌。')+' '+deployHint();
  sel=new Set(alive(0).slice(0,1));refresh();home();ui();
 }
 

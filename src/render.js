@@ -9,14 +9,14 @@ function zoom(f,sx=W/2,sy=H/2){const wx=cam.x+sx/cam.z,wy=cam.y+sy/cam.z;cam.z*=
 function home(){
  const a=alive(0);
  if(!a.length){
-  if(zone.size){const[x,y]=POS[zoneCenter()];cam.z=Math.min(24,Math.max(12,Math.min(W/WW,H/WH)*1.5));clamp();cam.x=x-W/cam.z/2;cam.y=y-H/cam.z/2;clamp()}
+  if(zone.size){const[x,y]=POS[zoneCenter()];cam.z=30;clamp();cam.x=x-W/cam.z/2;cam.y=y-H/cam.z/2;clamp()}
   else{cam.z=Math.min(W/WW,H/WH);clamp()}
   return;
  }
  const xs=a.map(u=>POS[u.at][0]),ys=a.map(u=>POS[u.at][1]),x0=Math.min(...xs),x1=Math.max(...xs),y=ys.reduce((p,q)=>p+q,0)/a.length;
  cam.z=Math.min(34,Math.max(20,W/(Math.max(12,x1-x0+8))));clamp();cam.x=(x0+x1)/2-W/cam.z/2;cam.y=y-H/cam.z*.66;clamp();
 }
-function resize(){W=$('board').clientWidth;H=Math.round(Math.max(440,Math.min(innerHeight-70,innerWidth<700?innerHeight*.6:900)));const d=Math.min(2,devicePixelRatio||1);cv.width=W*d;cv.height=H*d;cv.style.height=H+'px';clamp()}
+function resize(){W=$('board').clientWidth;H=$('board').clientHeight;const d=Math.min(2,devicePixelRatio||1);cv.width=W*d;cv.height=H*d;clamp()}
 
 function terrainOn(g,i){
  const[x,y]=POS[i],t=map[i];if(!TER[t])return;
@@ -244,6 +244,18 @@ function tank(u){
  drawTurretBarrel();
  g.restore();g.restore();
 }
+function drawDeployGhost(h){
+ const bunker=dep.bunkers>0,u=dep.next;
+ if(bunker?!canBunker(h):!(u&&!units.includes(u)&&canPlace(h)))return;
+ const[x,y]=POS[h];g.save();g.translate(x,y);g.strokeStyle='#fffbe0';g.lineWidth=.06;g.setLineDash([.11,.07]);
+ if(bunker){g.beginPath();g.arc(0,.15,.36,Math.PI,0);g.closePath();g.stroke();g.strokeRect(-.4,.15,.8,.12)}
+ else{
+  g.rotate(deployFace(h)*Math.PI/4);
+  g.strokeRect(-.36,-.27,.72,.54);g.beginPath();g.arc(-.03,0,.17,0,7);g.stroke();
+  g.beginPath();g.moveTo(.14,0);g.lineTo(.62,0);g.stroke();
+ }
+ g.restore();
+}
 function frame(){
  try{
   if(!map||!POS.length)return;
@@ -292,6 +304,7 @@ function frame(){
    const h=pending??hover,u=h!==null&&unitAt(h);if(u&&u.side&&u.hp&&shot(shooter,u)){g.strokeStyle='#d8200c';g.lineWidth=.07;g.setLineDash([.2,.14]);g.beginPath();g.moveTo(...POS[shooter.at]);g.lineTo(...POS[h]);g.stroke();g.setLineDash([])}
   }
   if(phase==='edit')drawStroke();
+  if(phase==='deploy'&&hover!==null&&!busy&&!over)drawDeployGhost(hover);
   if(hover!==null&&!busy){g.strokeStyle='#fffbe0';g.lineWidth=.055;g.strokeRect(col(hover)+.03,row(hover)+.03,.94,.94)}
   const now=performance.now();fx=fx.filter(f=>now-f.t0<f.d);
   for(const f of fx){const k=(now-f.t0)/f.d;
@@ -307,7 +320,7 @@ function frame(){
   if(flashT0){const fk=(performance.now()-flashT0)/180;if(fk<1){g.fillStyle=`rgba(255,240,200,${(1-fk)*.35})`;g.fillRect(0,0,W,H)}else flashT0=0} // 击毁闪光(tank_shot 同款, 180ms)
   if(drag?.kind==='box'){g.fillStyle='rgba(255,246,208,.18)';g.strokeStyle='#fff6d0';g.lineWidth=1.5;const x=Math.min(drag.x,drag.x2),y=Math.min(drag.y,drag.y2),w=Math.abs(drag.x2-drag.x),h=Math.abs(drag.y2-drag.y);g.fillRect(x,y,w,h);g.strokeRect(x,y,w,h)}
   if(over){g.fillStyle='rgba(20,18,10,.6)';g.fillRect(0,H/2-45,W,90);g.fillStyle='#ffd45c';g.textAlign='center';g.textBaseline='middle';g.font='bold 52px "PingFang SC","Microsoft YaHei",sans-serif';g.fillText(over==='win'?'胜利':'战败',W/2,H/2);g.textBaseline='alphabetic'}
-  drawMini();
+  updateFoeCard();
  }catch(e){console.error(e)}
  finally{requestAnimationFrame(frame)}
 }

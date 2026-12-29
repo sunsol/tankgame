@@ -72,7 +72,7 @@ const sees=(u,at,face,h)=>{
 const alive=s=>units.filter(u=>u.hp>0&&u.side===s);
 const unitAt=i=>units.find(u=>u.at===i);
 const teamSees=(s,h)=>alive(s).some(u=>sees(u,u.at,u.face,h));
-const noFog=()=>phase==='edit'||(alive(0).length===0&&!over);
+const noFog=()=>phase==='edit'||(alive(0).length===0&&!over&&phase!=='deploy');
 const visible=u=>noFog()||u.side===0||vis.has(u.at);
 function refresh(){
  vis=new Set();

@@ -2,7 +2,7 @@
 /**
  * ================ 12. 启动（同目录 HTTP 环境自动尝试载入 ./maps.json） ================
  */
-new ResizeObserver(()=>{if($('board').clientWidth!==W)resize()}).observe($('board'));addEventListener('resize',resize);
+new ResizeObserver(()=>{if($('board').clientWidth!==W||$('board').clientHeight!==H)resize()}).observe($('board'));addEventListener('resize',resize);
 let saved=null;try{const v=localStorage.getItem('shahai2-mission');const all0=loadMaps();saved=v&&all0[v]?v:(Object.keys(all0).sort()[0]||null)}catch(e){}
 setSize(64,64);resize();swatches();if(CAMPAIGN)startCampaignBattle();else start(saved);frame();
 if(!CAMPAIGN){

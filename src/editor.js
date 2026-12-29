@@ -69,14 +69,15 @@ function syncFields(){$('mname').value=ed.name;$('mw').value=COLS;$('mh').value=
 function syncUnits(){const c={};units=ed.enemies.map(e=>{const key=resolveEnemyTank(e.t);c[key]=(c[key]||0)+1;return mkUnit(key,1,e.at,e.face,c[key])})}
 function enterEdit(name){
  gen++;const from=name!==null?loadMaps()[name]:null;
- const cur=!from&&map?{name:'我的地图',w:COLS,h:ROWS,cells:map.map(t=>CODE[t]||'p').join(''),links:map.links,enemies:units.filter(u=>u.side&&u.hp).map(u=>({t:u.type,at:u.at,face:u.face})),zone:[...zone],me:units.filter(u=>!u.side).map(u=>u.type)}:null;
+ const cur=!from&&map?{name:'我的地图',w:COLS,h:ROWS,cells:map.map(t=>CODE[t]||'p').join(''),links:map.links,enemies:units.filter(u=>u.side&&u.hp).map(u=>({t:u.type,at:u.at,face:u.face})),zone:[...zone],me:roster.map(u=>u.type)}:null;
  emptyFx();phase='edit';sel=new Set();boxMode=false;$('box').classList.remove('on');
  $('game').hidden=true;$('edit').hidden=false;document.querySelector('.wrap').classList.add('editing');
  openDef(checkDef(from||cur)||blank(64,64));msg='';fillMissions();edUI();
 }
 function leaveEdit(){if(phase!=='edit')return;stroke=null;phase='plan';$('game').hidden=false;$('edit').hidden=true;document.querySelector('.wrap').classList.remove('editing')}
 function edUI(){
- $('status').textContent=`地图编辑器 · ${COLS}×${ROWS} · 敌军 ${ed.enemies.length} · 我方 ${ed.me.length} · 布阵区 ${zone.size}`;$('info').innerHTML=hover!==null?describe(hover):msg;
+ $('title').textContent='地图编辑器';
+ $('status').textContent=`${COLS}×${ROWS} · 敌军 ${ed.enemies.length} · 我方 ${ed.me.length} · 布阵区 ${zone.size}`;$('info').innerHTML=hover!==null?describe(hover):msg;
  for(const b of $('tools2').children){b.classList.toggle('on',b.dataset.t===ed.tool);if(b.dataset.t==='point')b.textContent=ed.size?'点刷9':'点刷'}
  for(const b of $('palette').children){b.classList.toggle('on',b.dataset.t==='enemy'?ed.tool==='enemy':(b.dataset.t===ed.terr&&['point','area','line'].includes(ed.tool)))}
  $('hint').textContent=HINT[ed.tool]||'';$('eerase').classList.toggle('on',ed.erase);$('eerase').setAttribute('aria-pressed',ed.erase);

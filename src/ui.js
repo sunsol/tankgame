@@ -16,8 +16,7 @@ function ensureValidMode(){
 }
 function setMode(m){
  if(phase==='deploy'){
-  if(m==='turn'&&mode==='turn'){rotateSelectedDeploy();return}
-  if(m==='turn'||m==='stop'){mode=m;msg=m==='turn'?'点我方坦克切选，点其他位置指定车头朝向（按 R 或再点“转向”转 45°）。':'点蓝色区域放置选中的车。';ui()}
+  if(m==='turn')rotateSelectedDeploy();
   return;
  }
  if(busy||over||phase!=='plan')return;
@@ -51,7 +50,7 @@ function setGroupStyle(k){
 }
 for(const [k,[n,tip]] of Object.entries(GROUP_STYLES)){const b=document.createElement('button');b.dataset.g=k;b.textContent=n;b.title=tip;b.hidden=true;b.onclick=()=>setGroupStyle(k);$('modes').appendChild(b)}
 function orderText(u){
- if(phase==='deploy')return`${TANKS[u.type].fixed?'固定炮±33°':'旋转炮'} · 朝${FACE_ARROW[u.face]}`;
+ if(phase==='deploy')return units.includes(u)?`已布放 朝${FACE_ARROW[u.face]}`:'待布放';
  if(phase==='fire')return u.fired?'已开火':!u.side&&firePlan.has(u)?`→${firePlan.get(u).name}`:`${MODES[u.mode].n} · 未分配`;
  const wTag=blockedUnits.has(u)?' <span class="warn">⚠受阻</span>':'';
  if(!u.planned||!u.order)return`待令 · 上:${prevLabel(u.prevMode)}${wTag}`;
@@ -63,6 +62,13 @@ function orderText(u){
 /* 信息栏描述：编辑模式下鼠标悬停在敌方坦克位置时同时显示所在地形提示说明 */
 function describe(h){
  const u=unitAt(h),ter=TER[map[h]];
+ if(phase!=='edit'&&u&&u.hp&&visible(u)){
+  if(phase==='fire'&&u.side&&shooter){
+   const x=shot(shooter,u);
+   return x?`<b>${shooter.name} → ${u.name}</b>（${x.d}格 / ${Math.round(x.d*200)}m）　<b>命中 ${x.hit}%</b>`
+    :`<b>${shooter.name} → ${u.name}</b>　打不到：超出射程、${TANKS[shooter.type].fixed?'固定炮射界(±33°)':'射界'}或被遮挡。`;
+  }
+ }
  if(phase==='fire'&&u&&u.hp&&!u.side&&!targetsOf(u).length&&!firePlan.has(u))return`<b>${u.name}</b> 现在不能开火。`;
  const zTag=phase==='edit'&&zone.has(h)?'　<span style="color:#7fb5ff">布阵区</span>':'';
  const bw=phase==='plan'?blockWarnings.find(w=>w.hitAt===h):null;
@@ -76,21 +82,10 @@ function describe(h){
     `速 ${T.spd}(快${T.fast}格) · 炮塔甲 ${T.tDef.join('/')} · 车体甲 ${T.hDef.join('/')}<br>`+
     `穿深 ${T.pen[0]}/${T.pen[2]}/${T.pen[4]}(200/800/1600m)`;
   }
-  if(phase==='fire'&&u.side&&shooter){
-   const x=shot(shooter,u);
-   if(!x)return`<b>${shooter.name} → ${u.name}</b><br>打不到：超出射程、${TANKS[shooter.type].fixed?'固定炮射界(±33°)':'射界'}或被遮挡。`;
-   let rows=x.parts.map(p=>`<tr><td>${p.label}</td><td>${Math.round(p.prob*100)}%</td><td>${p.bunker?'掩体':p.def}</td><td>${p.bunker?'0%':Math.round(p.pk*100)+'%'}</td></tr>`).join('');
-   return`<b>${shooter.name} → ${u.name}</b>（${x.d}格/${Math.round(x.d*200)}m，偏${x.o}°${x.inBunker?'，掩体遮蔽车体':''}）<br>`+
-    `V=${x.V}（面积${x.area}×距${x.df}×地${x.tf}） 基础${x.base} 技${x.skill} 修正×${Math.round(x.am*100)/100}<br>`+
-    `<b>命中 ${x.hit}%</b> · 穿深 ${x.nomPen}（${x.loPen}~${x.hiPen}） · 总击穿 <b>${x.pk}%</b> · 击毁 <b>${x.killPct}%</b>`+
-    `<table class="bk"><tr><th>部位</th><th>概率</th><th>装甲</th><th>击穿</th></tr>${rows}</table>`;
-  }
   const uw=phase==='plan'?blockedUnits.get(u):null;
-  const uwTag=uw?`<br><span style="color:#ffd45c">⚠ 预测将被 ${uw.blocker.name} 堵住</span>`:'';
+  const uwTag=uw?`　<span style="color:#ffd45c">⚠ 预测将被 ${uw.blocker.name} 堵住</span>`:'';
   const prevStr=phase==='plan'&&!u.side?`　上回合:${prevLabel(u.prevMode)}`:'';
-  return`<b>${u.name}</b> [${T.nation}·${T.cls}·${T.fixed?'固定炮±33°':'旋转炮'}] ${FACE_ARROW[u.face]}<br>`+
-   `速 ${T.spd}(快${T.fast}格) · 炮塔甲 ${T.tDef.join('/')} · 车体甲 ${T.hDef.join('/')}<br>`+
-   `穿深 ${T.pen[0]}/${T.pen[2]}/${T.pen[4]}(200/800/1600m)${prevStr}${uwTag}${zTag}`;
+  return`<b>${u.name}</b> ${FACE_ARROW[u.face]}　${terLine}${prevStr}${uwTag}${zTag}`;
  }
  return`${terLine}${bwTag}`;
 }
@@ -98,32 +93,27 @@ function ui(){
  if(phase==='edit')return edUI();
  if(CAMPAIGN&&over)campaignFinish();
  $('retreat').disabled=busy||!!over||phase==='deploy';
- $('status').textContent=`第 ${turn} 回合 · ${COLS}×${ROWS} · ${{plan:'移动阶段',fire:fireRunning?'开火执行':'开火规划',deploy:'布阵'}[phase]} · 我方 ${alive(0).length} · 敌方 ${alive(1).length}`+(blockWarnings.length?` · ⚠互堵${blockWarnings.length}`:'');
+ $('title').textContent=mission||'钢铁骑士';
+ $('status').textContent=`第 ${turn} 回合 · ${{plan:'移动阶段',fire:fireRunning?'开火执行':'开火规划',deploy:'布阵'}[phase]}`;
  $('info').innerHTML=msg;
  const list=[...sel].filter(u=>u.hp&&!u.side);
  const multi=phase!=='deploy'&&list.length>1;
  for(const b of $('modes').children){
   const m=b.dataset.m,gs=b.dataset.g;
   if(gs){b.hidden=!multi;b.disabled=busy||!!over||phase!=='plan';b.classList.toggle('on',phase==='plan'&&!['stop','turn'].includes(mode)&&gs===groupStyle);continue}
-  if(phase==='deploy'){b.disabled=busy||!!over||!['turn','stop'].includes(m);b.title=m==='turn'?'点非我方格定朝向，点我方坦克切选（按 R 转 45°）':'点蓝色布阵区放置'}
+  if(phase==='deploy'){b.disabled=busy||!!over||m!=='turn';b.title=m==='turn'?'旋转待布放的车 45°（R）':''}
   else if(phase==='plan'){const speed=multi&&!['stop','turn'].includes(m),locked=speed&&(m==='rev'||m==='fast'||groupStyle==='form'),ok=!locked&&((speed&&!locked)||!list.length||list.some(u=>canShift(u.prevMode,m)));b.disabled=busy||!!over||!ok;b.title=ok?`快捷键 ${MODE_ORDER.indexOf(m)+1}`:locked?(m==='rev'||m==='fast'?`多选时不能用“${MODES[m].n}”`:'阵型移动不能选速度'):speed?`集中时的最高速度（${MODE_ORDER.indexOf(m)+1}）`:shiftReason(list[0].prevMode,m)}
   else{b.disabled=true;b.title=''}
-  b.classList.toggle('on',phase!=='fire'&&m===mode&&!(multi&&groupStyle==='form'&&m==='normal'));
+  b.classList.toggle('on',phase==='plan'&&m===mode&&!(multi&&groupStyle==='form'&&m==='normal'));
  }
  $('wp').disabled=busy||!!over||phase!=='plan';
  $('box').disabled=busy||!!over||phase==='fire'||phase==='edit';
  $('go').textContent=over?(CAMPAIGN?'战斗结算':'重新开始'):phase==='deploy'?'开始战斗':phase==='plan'?'执行移动':fireRunning?'开火中…':'开始开火';
- $('go').disabled=(busy&&!over)||(!over&&phase==='plan'&&(!alive(0).length||!alive(1).length));
+ $('go').disabled=(busy&&!over)||(!over&&phase==='deploy'&&!deployDone())||(!over&&phase==='plan'&&(!alive(0).length||!alive(1).length));
  $('auto').disabled=busy||!!over||phase==='deploy'||!alive(0).length;
  $('auto').textContent=phase==='plan'?'参谋代劳':'参谋规划开火';
- $('all').disabled=busy||phase==='fire'||!alive(0).length;
- const ro=$('roster');ro.textContent='';
- for(const u of units.filter(u=>!u.side)){
-  const b=document.createElement('button');b.className=sel.has(u)?'on':'';b.disabled=!u.hp;
-  const sub=u.hp?orderText(u):`<span class="${u.cmdr==='阵亡'?'kia':'wnd'}">已击毁 · 车长${u.cmdr}</span>`;
-  b.innerHTML=`${u.name}<small>${sub}</small>`;
-  b.onclick=e=>{pick(u,e.shiftKey);focus(u.at)};ro.appendChild(b);
- }
+ $('all').disabled=busy||phase==='deploy'||phase==='fire'||!alive(0).length;
+ renderCards();
 }
 function pick(u,add){
  if(busy||over)return;pending=null;clearCaches();
@@ -132,10 +122,10 @@ function pick(u,add){
  ui();
 }
 function tap(h,touch,add){
+ if(phase==='deploy'){if(!busy&&!over)deploy(h);return}
  const u=unitAt(h);
  if(u&&u.hp&&!u.side)return pick(u,add);
  if(busy||over)return;
- if(phase==='deploy')return deploy(h);
  if(phase==='fire'){
   if(fireRunning){msg='开火执行中…';return ui()}
   if(u&&u.hp&&u.side&&visible(u)){

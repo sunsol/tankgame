@@ -27,11 +27,12 @@ cv.addEventListener('pointercancel',e=>{release(e);drag=null;if(stroke)cancelStr
 cv.addEventListener('pointerup',e=>{
  release(e);if(stroke&&stroke.id===e.pointerId)return strokeEnd();if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;
  if(d.moved){
-  if(d.kind==='box'&&(phase==='plan'||phase==='deploy'||phase==='fire')&&!busy){const[a,b]=[d.x,d.x2].sort((p,q)=>p-q),[c,f]=[d.y,d.y2].sort((p,q)=>p-q);
+  if(d.kind==='box'&&(phase==='plan'||phase==='fire')&&!busy){const[a,b]=[d.x,d.x2].sort((p,q)=>p-q),[c,f]=[d.y,d.y2].sort((p,q)=>p-q);
    const inside=alive(0).filter(u=>{const sx=(POS[u.at][0]-cam.x)*cam.z,sy=(POS[u.at][1]-cam.y)*cam.z;return sx>=a&&sx<=b&&sy>=c&&sy<=f});
    if(inside.length){sel=new Set(e.shiftKey?[...sel,...inside]:inside);if(phase==='plan')ensureValidMode();clearCaches();if(phase==='fire'){const cc=[...sel].filter(x=>targetsOf(x).length||firePlan.has(x));shooter=cc[0]||shooter;msg=cc.length?`已选中 ${sel.size} 辆（其中 ${cc.length} 辆可开火）：点红圈敌车把目标分配给选中车辆。`:`选中 ${sel.size} 辆，当前没有可开火的车辆。`}else msg=`选中 ${sel.size} 辆。`;boxMode=false;$('box').classList.remove('on');$('box').setAttribute('aria-pressed','false');ui()}}
   return;
  }
+ if(e.button===2&&phase!=='edit'){if(!busy){phase==='deploy'?deployUndo():deselect()}return}
  if(e.button>0||phase==='edit')return;const h=cellAt(d.x2,d.y2);if(h!==null)tap(h,d.touch,e.shiftKey||e.ctrlKey||e.metaKey);
 });
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15,...xy(e))},{passive:false});
@@ -45,11 +46,14 @@ addEventListener('drop',e=>{
 const miniGo=e=>{const r=mini.getBoundingClientRect();cam.x=(e.clientX-r.left)/r.width*WW-W/cam.z/2;cam.y=(e.clientY-r.top)/r.height*WH-H/cam.z/2;clamp()};
 mini.addEventListener('pointerdown',e=>{mini.setPointerCapture(e.pointerId);miniGo(e)});mini.addEventListener('pointermove',e=>{if(e.buttons)miniGo(e)});
 
+function deselect(){sel.clear();shooter=null;pending=null;wpMode=false;setWpBtn();clearCaches();msg='已取消选择。';ui()}
 $('go').onclick=go;$('auto').onclick=act;
-$('all').onclick=()=>{if(busy||over||phase==='fire')return;sel=new Set(alive(0));if(phase==='plan')ensureValidMode();clearCaches();msg='全队已选中。';ui()};
+$('all').onclick=()=>{if(busy||over||phase==='fire'||phase==='deploy')return;sel=new Set(alive(0));if(phase==='plan')ensureValidMode();clearCaches();msg='全队已选中。';ui()};
 $('box').onclick=()=>{boxMode=!boxMode;$('box').classList.toggle('on',boxMode);$('box').setAttribute('aria-pressed',boxMode)};
 $('wp').onclick=()=>{if(busy||over||phase!=='plan')return;wpMode=!wpMode;setWpBtn();msg=wpMode?'途经点模式：点击空地追加中间点。':'已关闭途经点模式。';ui()};
-$('open').onclick=()=>{const o=$('more').hidden;$('more').hidden=!o;document.querySelector('.wrap').classList.toggle('open',o);$('open').textContent=o?'收起':'展开';$('open').setAttribute('aria-expanded',o)};
+const closeMenu=()=>{$('more').hidden=true;$('menu').setAttribute('aria-expanded',false)};
+for(const id of['restart','editor','mission'])$(id).addEventListener(id==='mission'?'change':'click',closeMenu);
+$('menu').onclick=()=>{const o=$('more').hidden;$('more').hidden=!o;$('menu').setAttribute('aria-expanded',o)};
 $('zin').onclick=()=>zoom(1.3);$('zout').onclick=()=>zoom(1/1.3);$('home').onclick=home;
 $('restart').onclick=()=>start(mission);$('mission').onchange=e=>{const v=e.target.value;start(v);e.target.blur()};
 $('editor').onclick=()=>enterEdit(custom);
@@ -69,7 +73,7 @@ addEventListener('keydown',e=>{
  if(m)setMode(m);else if(k==='7'||k==='8')setGroupStyle(k==='7'?'form':'gather');else if(k==='r'&&phase==='deploy')rotateSelectedDeploy();
  else if(k==='w'&&phase==='plan')$('wp').click();
  else if(k==='a')$('all').click();else if(k===' '){e.preventDefault();go()}
- else if(k==='escape'){sel.clear();pending=null;wpMode=false;setWpBtn();clearCaches();msg='已取消选择。';ui()}
+ else if(k==='escape'){phase==='deploy'?deployUndo():deselect()}
  else if(k.startsWith('arrow')){e.preventDefault();cam.x+=k==='arrowleft'?-3:k==='arrowright'?3:0;cam.y+=k==='arrowup'?-3:k==='arrowdown'?3:0;clamp()}
  else if(k==='+'||k==='=')zoom(1.2);else if(k==='-')zoom(1/1.2);
 });
