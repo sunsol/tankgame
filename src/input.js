@@ -9,7 +9,7 @@ cv.addEventListener('pointerdown',e=>{
  const[x,y]=xy(e);cv.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[x,y]);
  if(pointers.size===2){const[a,b]=[...pointers.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};if(stroke)cancelStroke();drag=null;return}
  if(phase==='edit'&&e.button===0)return strokeStart(e,x,y);
- const touch=e.pointerType!=='mouse';drag={id:e.pointerId,x,y,x2:x,y2:y,lx:x,ly:y,moved:false,touch,kind:e.button>0||phase==='edit'||phase==='fire'?'pan':(boxMode||!touch)?'box?':'pan?'};
+ const touch=e.pointerType!=='mouse';drag={id:e.pointerId,x,y,x2:x,y2:y,lx:x,ly:y,moved:false,touch,kind:e.button>0||phase==='edit'?'pan':(boxMode||!touch)?'box?':'pan?'};
 });
 cv.addEventListener('pointermove',e=>{
  const[x,y]=xy(e);if(pointers.has(e.pointerId))pointers.set(e.pointerId,[x,y]);
@@ -27,9 +27,9 @@ cv.addEventListener('pointercancel',e=>{release(e);drag=null;if(stroke)cancelStr
 cv.addEventListener('pointerup',e=>{
  release(e);if(stroke&&stroke.id===e.pointerId)return strokeEnd();if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;
  if(d.moved){
-  if(d.kind==='box'&&(phase==='plan'||phase==='deploy')&&!busy){const[a,b]=[d.x,d.x2].sort((p,q)=>p-q),[c,f]=[d.y,d.y2].sort((p,q)=>p-q);
+  if(d.kind==='box'&&(phase==='plan'||phase==='deploy'||phase==='fire')&&!busy){const[a,b]=[d.x,d.x2].sort((p,q)=>p-q),[c,f]=[d.y,d.y2].sort((p,q)=>p-q);
    const inside=alive(0).filter(u=>{const sx=(POS[u.at][0]-cam.x)*cam.z,sy=(POS[u.at][1]-cam.y)*cam.z;return sx>=a&&sx<=b&&sy>=c&&sy<=f});
-   if(inside.length){sel=new Set(e.shiftKey?[...sel,...inside]:inside);if(phase==='plan')ensureValidMode();clearCaches();msg=`选中 ${sel.size} 辆。`;boxMode=false;$('box').classList.remove('on');$('box').setAttribute('aria-pressed','false');ui()}}
+   if(inside.length){sel=new Set(e.shiftKey?[...sel,...inside]:inside);if(phase==='plan')ensureValidMode();clearCaches();if(phase==='fire'){const cc=[...sel].filter(x=>targetsOf(x).length||firePlan.has(x));shooter=cc[0]||shooter;msg=cc.length?`已选中 ${sel.size} 辆（其中 ${cc.length} 辆可开火）：点红圈敌车把目标分配给选中车辆。`:`选中 ${sel.size} 辆，当前没有可开火的车辆。`}else msg=`选中 ${sel.size} 辆。`;boxMode=false;$('box').classList.remove('on');$('box').setAttribute('aria-pressed','false');ui()}}
   return;
  }
  if(e.button>0||phase==='edit')return;const h=cellAt(d.x2,d.y2);if(h!==null)tap(h,d.touch,e.shiftKey||e.ctrlKey||e.metaKey);
@@ -47,7 +47,7 @@ mini.addEventListener('pointerdown',e=>{mini.setPointerCapture(e.pointerId);mini
 
 $('go').onclick=go;$('auto').onclick=act;
 $('all').onclick=()=>{if(busy||over||phase==='fire')return;sel=new Set(alive(0));if(phase==='plan')ensureValidMode();clearCaches();msg='全队已选中。';ui()};
-$('box').onclick=()=>{if(phase==='fire')return;boxMode=!boxMode;$('box').classList.toggle('on',boxMode);$('box').setAttribute('aria-pressed',boxMode)};
+$('box').onclick=()=>{boxMode=!boxMode;$('box').classList.toggle('on',boxMode);$('box').setAttribute('aria-pressed',boxMode)};
 $('wp').onclick=()=>{if(busy||over||phase!=='plan')return;wpMode=!wpMode;setWpBtn();msg=wpMode?'途经点模式：点击空地追加中间点。':'已关闭途经点模式。';ui()};
 $('open').onclick=()=>{const o=$('more').hidden;$('more').hidden=!o;document.querySelector('.wrap').classList.toggle('open',o);$('open').textContent=o?'收起':'展开';$('open').setAttribute('aria-expanded',o)};
 $('zin').onclick=()=>zoom(1.3);$('zout').onclick=()=>zoom(1/1.3);$('home').onclick=home;

@@ -74,7 +74,7 @@ function beginFirePlan(){
  if(!firePlan.size&&!alive(0).some(u=>targetsOf(u).length)){endFire();msg+='（双方均无可开火目标，已自动跳过开火阶段。）';ui();return}
  const first=alive(0).find(u=>targetsOf(u).length);
  shooter=first||null;sel=new Set(first?[first]:[]);pending=null;busy=false;clearCaches();
- msg=first?`开火规划（第 ${turn} 回合）：点我方车辆选射手，点红圈敌车分配目标；再点同一目标取消，未分配的车本回合不开火。全部定好后点“开始开火”。`:'本回合我方没有可射击的目标（无视线或快速移动中）。点“开始开火”跳过我方射击。';
+ msg=first?`开火规划（第 ${turn} 回合）：点我方车辆选射手，或点「框选」(Shift+点车可增减)多选后点同一红圈敌车一并分配；再点同一目标取消分配，未分配的车本回合不开火。全部定好后点“开始开火”。`:'本回合我方没有可射击的目标（无视线或快速移动中）。点“开始开火”跳过我方射击。';
  ui();
 }
 /* 执行次序：按射手反应 ag 从高到低；同 ag 组内两方交替，每方内部随机抽取，起始方随机 */
@@ -108,7 +108,7 @@ async function startFireExec(){
   await fire(o.a,o.t);
   pending=null;
   if(over)break;
-  await wait(200);
+  await wait(700); // 两发之间留间隔(弹窗关闭后不再几乎立即开下一发)
  }
  shooter=null;pending=null;fireRunning=false;busy=false;
  if(my!==gen)return;
@@ -119,11 +119,13 @@ async function fire(a,t){
  const my=gen,s=shot(a,t);a.fired=true;lastSide=a.side;if(!s)return;
  const from=POS[a.at],to=POS[t.at];
  focus(t.at);await wait(120);
+  let rotated=false;
  if(!TANKS[a.type].fixed){ // 旋转炮塔开火前转到目标方向(固定炮炮管随车头不变)
   const tAng=Math.atan2(row(t.at)-row(a.at),col(t.at)-col(a.at));
   const sAng=a.drawTurret??a.turretAng??a.face*Math.PI/4;
   let dd=tAng-sAng;while(dd>Math.PI)dd-=2*Math.PI;while(dd<-Math.PI)dd+=2*Math.PI;
-  const dur=reduce?0:Math.round(Math.min(650,Math.max(160,Math.abs(dd)*220)));
+  const dur=reduce?0:Math.round(Math.min(1500,Math.max(450,Math.abs(dd)*480))); // 转塔放慢: 小角度至少450ms, 近180°约1.5s
+   rotated=dur>0&&Math.abs(dd)>0.001;
   if(dur>0&&Math.abs(dd)>0.001){
    const ft0=performance.now();
    while(my===gen){
@@ -136,23 +138,41 @@ async function fire(a,t){
   }
   a.turretAng=tAng;a.drawTurret=null;
  }
- bubbleSay(a,pickSay(SAY.shoot)); // 射击方气泡
+ if(!rotated){await wait(2000);if(my!==gen)return} // 炮塔无需转动(已对准/固定炮)时先等2秒再开火出动画窗, 拉开开火间隔(2秒为待测试值)
+  bubbleSay(a,pickSay(SAY.shoot)); // 射击方气泡
  playSfx(TANKS[a.type].sfx); // 三种炮声按车型 sfx: 0轻炮/1中炮/2重炮
  const hit=Math.random()*100<s.hit;
- fx.push({k:'tr',a:from,b:hit?to:[to[0]+.6,to[1]-.4],t0:performance.now(),d:200});await wait(200);
+ let ppt=null,proll=0,resKind='miss',resLine=pickSay(SAY.miss); // 出膛前预掷结果/部位/穿深/台词(供我方开火特写弹窗同步参数, 与下文结算共用同一次随机数)
+ if(hit){let r=Math.random();ppt=s.parts[s.parts.length-1];for(const p of s.parts){if(r<=p.prob){ppt=p;break}r-=p.prob}
+  if(ppt.bunker){resKind='bounce';resLine=pickSay(SAY.bunker)}
+  else{proll=s.nomPen*(.7+Math.random()*.6);if(proll<ppt.def){resKind='bounce';resLine=pickSay(SAY.nopen)}else{resKind='kill';resLine=pickSay(SAY.kill)}}}
+ const TT=TANKS[a.type],sAng2=TT.fixed?a.face*Math.PI/4:(a.turretAng??a.face*Math.PI/4),bLen2=TT.sfx>=2?.62:TT.sfx>=1?.5:.42;
+ const muzzle=[from[0]+Math.cos(sAng2)*(bLen2+.05),from[1]+Math.sin(sAng2)*(bLen2+.05)],missPt=[to[0]+.6,to[1]-.4];
+ const now0=performance.now();a.recoilT0=now0;a.recoilPow=TT.sfx>=2?1:TT.sfx>=1?.7:.45; // 后坐开始(至靶向转塔角与炮管长与 render.js tank() 同式)
+ fx.push({k:'mz',a:muzzle,ang:sAng2,t0:now0,d:150,r:.3+TT.sfx*.13});
+ spawnBurst({xy:muzzle,kinds:TT.sfx>=2?[['smoke',7],['dust',6]]:[['smoke',5]],dir:sAng2});
+ const trDur=Math.round(Math.min(340,150+Math.hypot(to[0]-from[0],to[1]-from[1])*22));
+ fx.push({k:'tr',a:muzzle,b:hit?to:missPt,t0:now0,d:trDur});
+ let popWait=null;if(!a.side){const TTt=TANKS[t.type],fvx=Math.cos(t.face*Math.PI/4),fvy=Math.sin(t.face*Math.PI/4),tvx=from[0]-to[0],tvy=from[1]-to[1]; // 我方开火: 炮弹出膛后在页面中央弹出 tank_shot 特写窗
+  const rel=Math.atan2(fvx*tvy-fvy*tvx,fvx*tvx+fvy*tvy)*180/Math.PI,domF=Math.abs(rel)<=45?0:Math.abs(rel)>=135?4:(rel>0?2:6);
+  const posI=domF+((hit&&ppt&&(ppt.label.includes('炮塔')||ppt.bunker))?0:1);
+  popWait=showShotPop({angle:Math.round(((rel%360)+360)%360),size:Math.max(45,Math.min(100,Math.round(108-s.d*5.5))),result:resKind,pos:posI,gun:TT.sfx,text:resLine,name:t.name,ts:[TTt.tTS[0],TTt.hTS[0],TTt.tTS[1],TTt.hTS[1],TTt.tTS[2],TTt.hTS[2],TTt.tTS[1],TTt.hTS[1]],def:[TTt.tDef[0],TTt.hDef[0],TTt.tDef[1],TTt.hDef[1],TTt.tDef[2],TTt.hDef[2],TTt.tDef[1],TTt.hDef[1]]});}
+ await wait(reduce?200:trDur);
  if(my!==gen)return;
  let v='未命中',c='#eee',detail='未命中';
  if(hit){
-  let r=Math.random(),pt=s.parts[s.parts.length-1];
-  for(const p of s.parts){if(r<=p.prob){pt=p;break}r-=p.prob}
+  const pt=ppt;
+  // 部位选取已前移至出膛前预掷(见上)
   if(pt.bunker){
-   bubbleSay(t,pickSay(SAY.bunker));v='掩体阻挡';c='#cfe4ff';detail=`命中${pt.label}，未击穿`;
+   bubbleSay(t,resLine);v='掩体阻挡';c='#cfe4ff';detail=`命中${pt.label}，未击穿`;
    fx.push({k:'boom',at:t.at,t0:performance.now(),d:250,r:.32});
+   t.hitT0=performance.now();spawnBurst({xy:to,kinds:[['spark',22],['smoke',4]]}); // 掩体挡下: 火花(tank_shot 未击穿同款)
   }else{
-   const rolled=s.nomPen*(.7+Math.random()*.6);
+   const rolled=proll;
    if(rolled<pt.def){
-    bubbleSay(t,pickSay(SAY.nopen));v='未击穿';c='#cfe4ff';detail=`命中${pt.label}未击穿（穿深 ${Math.round(rolled)} / 装甲 ${pt.def}）`;
+    bubbleSay(t,resLine);v='未击穿';c='#cfe4ff';detail=`命中${pt.label}未击穿（穿深 ${Math.round(rolled)} / 装甲 ${pt.def}）`;
     fx.push({k:'boom',at:t.at,t0:performance.now(),d:250,r:.32});
+    t.hitT0=performance.now();spawnBurst({xy:to,kinds:[['spark',26],['smoke',5]]}); // 未击穿: 火花四溅
    }else{
     t.hp=0;a.tp=(a.tp??0)+1;c='#ffd45c'; // tp 功勋计数
     if(t.side===0){
@@ -164,11 +184,15 @@ async function fire(a,t){
      detail=`${pt.label}被击穿（${Math.round(rolled)} / ${pt.def}），当场击毁`;
     }
     fx.push({k:'boom',at:t.at,t0:performance.now(),d:700,r:.95});
-    bubbleSay(a,pickSay(SAY.kill));if(t.side===0&&t.cmdr==='负伤')bubbleSay(t,pickSay(SAY.wounded)); // 射手夸耀/负伤车长遗言
+    t.hitT0=performance.now();
+    spawnBurst({xy:to,kinds:[['fire',34],['spark',26],['smoke',14],['debris',12]]}); // 击毁: 火球+火花+浓烟+碎片
+    spawnBurst({xy:to,kinds:[['smoke',10],['fire',6]],delay:[.25,1.5]}); // 残骸续燃
+    if(!reduce){shakeT0=performance.now();shakeAmp=4.5+TT.sfx*2;flashT0=shakeT0} // 击毁震屏+闪光
+    bubbleSay(a,resLine);if(t.side===0&&t.cmdr==='负伤')bubbleSay(t,pickSay(SAY.wounded)); // 射手夸耀/负伤车长遗言
    }
   }
  }
- if(!hit)bubbleSay(t,pickSay(SAY.miss)); // 被射方气泡: 射偏
+ if(!hit){bubbleSay(t,resLine);spawnBurst({xy:missPt,kinds:[['dust',16],['smoke',3]]})} // 被射方气泡: 射偏; 落点扬尘
  fx.push({k:'txt',at:t.at,v,c,t0:performance.now(),d:1200});
  msg=`${a.name} → ${t.name}：${detail}`;
  if(!t.hp){t.goals=[];t.order=null;t.planned=false;sel.delete(t);refresh()}
@@ -181,7 +205,9 @@ async function fire(a,t){
   const kia=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='阵亡').length;
   over='lose';msg=`全队被击毁（车长负伤 ${wnd}，阵亡 ${kia}）。`+(CAMPAIGN?'':'点“重新开始”。');
  }
- $('info').innerHTML=msg;if(over){busy=false;ui();return}await wait(620);
+ $('info').innerHTML=msg;if(over){busy=false;ui()}else await wait(620);
+ if(popWait){let popDone=false;popWait.then(()=>{popDone=true});while(my===gen&&!popDone)await wait(50);if(my!==gen){closeShotPop();return}} // 我方特写窗关闭前不推进下一发(节奏由点击控制); 换图/重开则放弃等待
+ if(over)return;
 }
 function endFire(){
  phase='plan';shooter=null;pending=null;busy=false;fireRunning=false;firePlan=new Map();turn++;clearCaches();

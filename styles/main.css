@@ -55,3 +55,6 @@ details{color:var(--dim);line-height:1.65;font-size:13px}summary{cursor:pointer;
 table.bk{border-collapse:collapse;width:100%;margin-top:4px;font-size:12px}
 table.bk td,table.bk th{border-top:1px solid rgba(255,255,255,.12);padding:1px 4px;text-align:right}
 table.bk td:first-child,table.bk th:first-child{text-align:left}
+/* 我方开火特写弹窗: 居中载入 tank_shot.html 画布区(面板裁掉), 播完自动关闭(见 render.js showShotPop) */
+#shotpop{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(10,10,8,.45)}
+#shotpopFrame{width:min(760px,94vw);aspect-ratio:760/576;border:0;background:#000;box-shadow:0 18px 60px rgba(0,0,0,.65)}

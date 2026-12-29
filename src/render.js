@@ -170,6 +170,45 @@ function drawPlannedOrder(u){
  }
  g.restore();
 }
+/* 开火粒子爆发: 确定性粒子(位置由经过时间推算, 与 tank_shot.html 的 fire/spark/smoke/dust 对应到俯视图) */
+function spawnBurst(o){
+ const rnd=(a,b)=>a+Math.random()*(b-a),parts=[];let maxP=0;
+ for(const[kind,n]of o.kinds)for(let i=0;i<n;i++){
+  const dirC=o.dir!=null?o.dir+(Math.random()-.5)*1.7:Math.random()*6.2832;
+  const sp=kind==='spark'?rnd(2.2,5):kind==='fire'?rnd(.6,2.4):kind==='smoke'?rnd(.5,1.3):kind==='dust'?rnd(.9,2.2):rnd(1,3);
+  const life=kind==='spark'?rnd(.35,.7):kind==='fire'?rnd(.5,1):kind==='smoke'?rnd(1,1.8):kind==='dust'?rnd(.7,1.3):rnd(.6,1.1);
+  const delay=o.delay?rnd(o.delay[0],o.delay[1]):0;
+  const r=kind==='fire'?rnd(.1,.2):kind==='smoke'?rnd(.14,.26):kind==='dust'?rnd(.12,.24):kind==='debris'?rnd(.05,.09):0;
+  parts.push({k:kind,vx:Math.cos(dirC)*sp,vy:Math.sin(dirC)*sp-(kind==='smoke'?.35:0),life,delay,r});maxP=Math.max(maxP,delay+life);
+ }
+ fx.push({k:'burst',xy:o.xy,t0:performance.now(),d:Math.round(maxP*1000)+120,parts});
+}
+/* 我方开火特写弹窗: 载入 tank_shot.html 并以本次射击参数开火; 动画播完自动关闭(点击可提前关), 关闭后通知 fire() 继续下一发 */
+let shotPopResolve=null,shotPopTimer=null;
+function closeShotPop(){
+ const pop=$('shotpop'),fr=$('shotpopFrame');
+ if(pop)pop.hidden=true;
+ clearTimeout(shotPopTimer);shotPopTimer=null;if(fr){fr.onload=null;try{fr.src='about:blank'}catch(e){}}
+ const r=shotPopResolve;shotPopResolve=null;if(r)r();
+}
+function showShotPop(o){
+ const pop=$('shotpop'),fr=$('shotpopFrame');if(!pop||!fr)return Promise.resolve();
+ if(shotPopResolve)closeShotPop();
+ const pr=new Promise(res=>{shotPopResolve=res});
+ pop.hidden=false;
+ fr.onload=()=>{
+  try{const cw=fr.contentWindow,T=cw.TankShot;if(T){if(T.unlock)T.unlock();T.fire(o)}
+   cw.document.addEventListener('mousedown',()=>closeShotPop(),{once:true}); // 点击弹窗画面内任意处关闭
+   const pn=cw.document.querySelector('.panel');if(pn)pn.style.display='none'; // 隐藏演示控制面板, 防其上边框漏进弹窗底部留白
+   const fitPop=()=>{try{const cv2=cw.document.getElementById('cv');if(cv2){const r=cv2.getBoundingClientRect();if(r.height>160)fr.style.height=(r.bottom+24)+'px'}}catch(e){}};
+   cw.requestAnimationFrame(()=>cw.requestAnimationFrame(fitPop)); // 按画布实际底边贴合弹窗高度, 避免底边裁切(画布上方留白使预设比例不够高)
+  }catch(e){} // file:// 直开时跨源不可调, 弹窗仍会播其默认演示
+   clearTimeout(shotPopTimer);shotPopTimer=setTimeout(()=>closeShotPop(),6400); // 自动关闭: 参考页动画时间线6.2s播完后关窗(点击可提前关)
+ };
+ fr.src='tank_shot.html?v=2';
+ return pr;
+}
+$('shotpop')?.addEventListener('mousedown',()=>closeShotPop()); // 点击遮罩空白处关闭
 function tank(u){
  const[x,y]=u.draw||POS[u.at],foe=u.side,T=TANKS[u.type];g.save();g.translate(x,y);
  if(!u.hp){
@@ -177,6 +216,7 @@ function tank(u){
   g.strokeStyle='#2a2013';g.lineWidth=.08;g.beginPath();g.moveTo(-.18,-.12);g.lineTo(.18,.12);g.moveTo(.18,-.15);g.lineTo(-.12,.15);g.stroke();
   g.restore();return;
  }
+ if(u.hitT0){const ht=(performance.now()-u.hitT0)/300;if(ht>=1)u.hitT0=0;else{const jm=1-ht;g.translate((Math.random()-.5)*.1*jm,(Math.random()-.5)*.1*jm)}} // 受命中抖动(未击穿/掩体挡下时)
  let body=foe?'#9c4430':'#3f6b5e',top=foe?'#cc6246':'#66a190';const dark='#201a12';
  if(!foe&&phase==='plan'&&u.planned&&u.order?.path){body='#2f5fd0';top='#6f9be8'} // 已规划路线: 蓝(仅我方, 敌方不染蓝以免混淆)
  else if(phase==='fire'){if(!foe&&firePlan.has(u)){body='#2f5fd0';top='#6f9be8'}else if(fireGray.has(u)){body='#8f8f87';top='#bcbcb4'}} // 已规划开火: 蓝(仅我方); 不能开火: 灰
@@ -189,6 +229,8 @@ function tank(u){
  const turretAng=T.fixed?hullAng:(u.drawTurret!=null?u.drawTurret:(u.drawFace==null&&u.turretAng!=null?u.turretAng:hullAng)); // 炮塔朝向: 转塔动画/静止保持瞄准角, 移动中随车头
  const drawTurretBarrel=()=>{
   g.save();g.rotate(turretAng-hullAng);
+   let rec=0;if(u.recoilT0){const rt=(performance.now()-u.recoilT0)/280;if(rt>=1)u.recoilT0=0;else rec=Math.sin(rt*Math.PI)*.1*(u.recoilPow||.7)} // 炮口后坐: 沿炮管轴回退再复位
+   if(rec)g.translate(-rec,0);
   g.fillStyle=dark;g.fillRect(0,-.045*(T.sfx>=2?1.2:1),bLen,.09*(T.sfx>=2?1.2:1));
   if(T.fixed){g.fillStyle=top;g.fillRect(-L*.32,-Wd*.24,L*.52,Wd*.48)}
   else{g.fillStyle=top;g.beginPath();g.arc(-.03,0,.28*k,0,7);g.fill();if(T.cls==='重坦克'){g.fillStyle=dark;g.fillRect(bLen-.06,-.07,.09,.14)}}
@@ -206,7 +248,8 @@ function frame(){
  try{
   if(!map||!POS.length)return;
   const d=Math.min(2,devicePixelRatio||1);g.setTransform(d,0,0,d,0,0);g.fillStyle='#1c1d16';g.fillRect(0,0,W,H);
-  g.setTransform(d*cam.z,0,0,d*cam.z,-cam.x*d*cam.z,-cam.y*d*cam.z);
+  let shx=0,shy=0;const shN=performance.now();if(shakeAmp&&shN-shakeT0<500){const sm=shakeAmp*(1-(shN-shakeT0)/500);shx=(Math.random()-.5)*2*sm;shy=(Math.random()-.5)*2*sm;if(shN-shakeT0>470)shakeAmp=0} // 击毁震屏(tank_shot 同款衰减抖动)
+   g.setTransform(d*cam.z,0,0,d*cam.z,-cam.x*d*cam.z+shx*d,-cam.y*d*cam.z+shy*d);
   const c0=Math.max(0,Math.floor(cam.x-1)),c1=Math.min(COLS-1,Math.ceil(cam.x+W/cam.z+1));
   const r0=Math.max(0,Math.floor(cam.y-1)),r1=Math.min(ROWS-1,Math.ceil(cam.y+H/cam.z+1));
   for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++)terrainOn(g,idx(c,r));
@@ -243,20 +286,25 @@ function frame(){
   if(phase==='plan'&&!busy)for(const u of alive(0))drawOrderBadge(u);
   if(phase==='fire'&&!fireRunning){g.save();g.strokeStyle='rgba(255,140,40,.85)';g.lineWidth=.06;g.setLineDash([.18,.12]);for(const[a,t]of firePlan){if(a.side||!a.hp||!t.hp)continue;g.beginPath();g.moveTo(...POS[a.at]);g.lineTo(...POS[t.at]);g.stroke();g.beginPath();g.arc(...POS[t.at],.62,0,7);g.stroke()}g.restore()}
    if(phase==='fire'&&shooter){
+   if(!shooter.side||visible(shooter)){const[sx,sy]=POS[shooter.at],pu=.6+.4*Math.sin(performance.now()/160);g.save();g.strokeStyle=`rgba(255,212,84,${pu})`;g.lineWidth=.11;g.strokeRect(sx-.52,sy-.52,1.04,1.04);g.strokeStyle=`rgba(255,212,84,${pu*.55})`;g.lineWidth=.06;g.strokeRect(sx-.66,sy-.66,1.32,1.32);g.restore()} // 当前开火坦克高亮(脉冲金框)
    for(const{t}of targetsOf(shooter)){g.strokeStyle='#d8200c';g.lineWidth=.09;g.beginPath();g.arc(...POS[t.at],.55,0,7);g.stroke()}
+   if(pending&&pending.hp&&visible(pending)){const[px,py]=POS[pending.at],pu=.75+.25*Math.sin(performance.now()/160);g.save();g.strokeStyle=`rgba(255,60,30,${pu})`;g.lineWidth=.13;g.beginPath();g.arc(px,py,.68,0,7);g.stroke();g.restore()} // 当前被射目标加重红圈
    const h=pending??hover,u=h!==null&&unitAt(h);if(u&&u.side&&u.hp&&shot(shooter,u)){g.strokeStyle='#d8200c';g.lineWidth=.07;g.setLineDash([.2,.14]);g.beginPath();g.moveTo(...POS[shooter.at]);g.lineTo(...POS[h]);g.stroke();g.setLineDash([])}
   }
   if(phase==='edit')drawStroke();
   if(hover!==null&&!busy){g.strokeStyle='#fffbe0';g.lineWidth=.055;g.strokeRect(col(hover)+.03,row(hover)+.03,.94,.94)}
   const now=performance.now();fx=fx.filter(f=>now-f.t0<f.d);
   for(const f of fx){const k=(now-f.t0)/f.d;
-   if(f.k==='tr'){const h=Math.min(1,k),t=Math.max(0,h-.3),P=v=>[f.a[0]+(f.b[0]-f.a[0])*v,f.a[1]+(f.b[1]-f.a[1])*v];g.strokeStyle='#fff2a8';g.lineWidth=.12;g.beginPath();g.moveTo(...P(t));g.lineTo(...P(h));g.stroke();continue}
-   const[x,y]=POS[f.at];
+   if(f.k==='tr'){const h=Math.min(1,k),t=Math.max(0,h-.3),P=v=>[f.a[0]+(f.b[0]-f.a[0])*v,f.a[1]+(f.b[1]-f.a[1])*v];g.lineCap='round';g.strokeStyle='rgba(255,180,60,.35)';g.lineWidth=.24;g.beginPath();g.moveTo(...P(t));g.lineTo(...P(h));g.stroke();g.strokeStyle='#fff2a8';g.lineWidth=.1;g.beginPath();g.moveTo(...P(t));g.lineTo(...P(h));g.stroke();continue}
+   if(f.k==='mz'){const R=f.r*(1.15-k*.35);g.save();g.translate(f.a[0],f.a[1]);g.rotate(f.ang);g.globalAlpha=1-k;g.fillStyle='rgba(255,190,80,.85)';g.beginPath();g.arc(0,0,R*.55,0,7);g.fill();g.fillStyle='#ffd76a';g.beginPath();g.moveTo(R*1.9,0);g.lineTo(R*.25,-R*.5);g.lineTo(-R*.35,0);g.lineTo(R*.25,R*.5);g.closePath();g.fill();g.strokeStyle='#ffe9a8';g.lineWidth=R*.16;g.beginPath();g.moveTo(0,0);g.lineTo(R*.7,-R*.9);g.moveTo(0,0);g.lineTo(R*.7,R*.9);g.stroke();g.restore();continue}
+   const[x,y]=f.xy||POS[f.at];
+   if(f.k==='burst'){const el=(now-f.t0)/1000;g.lineCap='round';for(const p of f.parts){const lt=el-p.delay;if(lt<0||lt>p.life)continue;const al=1-lt/p.life,px=x+p.vx*lt,py=y+p.vy*lt+(p.k==='spark'||p.k==='debris'?2.4*lt*lt:p.k==='dust'?.5*lt*lt:p.k==='smoke'?-.5*lt:-.8*lt*lt);if(p.k==='spark'){g.strokeStyle=`rgba(255,${190+60*al|0},120,${al})`;g.lineWidth=.05;g.beginPath();g.moveTo(px,py);g.lineTo(px-p.vx*.045,py-p.vy*.045);g.stroke()}else if(p.k==='fire'){g.fillStyle=`rgba(255,${70+150*al|0},26,${al*.9})`;g.beginPath();g.arc(px,py,p.r*(1+lt*1.6),0,7);g.fill()}else if(p.k==='smoke'){g.fillStyle=`rgba(85,85,92,${al*.42})`;g.beginPath();g.arc(px,py,p.r*(1+lt*2.4),0,7);g.fill()}else if(p.k==='dust'){g.fillStyle=`rgba(183,152,102,${al*.6})`;g.beginPath();g.arc(px,py,p.r*(1+lt*1.8),0,7);g.fill()}else{g.fillStyle=`rgba(38,30,22,${al})`;g.fillRect(px-p.r,py-p.r,p.r*2,p.r*2)}}continue}
    if(f.k==='boom'){g.globalAlpha=1-k;g.fillStyle='#ff9a2e';g.beginPath();g.arc(x,y,f.r*(.3+k),0,7);g.fill();g.globalAlpha=1}
    else if(f.k==='bubble'){if(!f.u||visible(f.u)){g.save();g.translate(x,y-1.0-k*.2);g.scale(1/cam.z,1/cam.z);g.font='700 13px sans-serif';g.textAlign='center';g.textBaseline='middle';const w=g.measureText(f.v).width+18;g.fillStyle='rgba(246,241,222,.96)';g.strokeStyle='#201a12';g.lineWidth=1.5;g.fillRect(-w/2,-21,w,27);g.strokeRect(-w/2,-21,w,27);g.beginPath();g.moveTo(-6,6);g.lineTo(0,13);g.lineTo(6,6);g.closePath();g.fill();g.fillStyle='#201a12';g.fillText(f.v,0,-7);g.restore()}}
    else if(!f.u||visible(f.u)){g.save();g.translate(x,y-.45-k*.7);g.scale(1/cam.z,1/cam.z);g.font='800 14px sans-serif';g.textAlign='center';g.lineWidth=3.5;g.strokeStyle='#201a12';g.strokeText(f.v,0,0);g.fillStyle=f.c;g.fillText(f.v,0,0);g.restore()}
   }
   g.setTransform(d,0,0,d,0,0);
+  if(flashT0){const fk=(performance.now()-flashT0)/180;if(fk<1){g.fillStyle=`rgba(255,240,200,${(1-fk)*.35})`;g.fillRect(0,0,W,H)}else flashT0=0} // 击毁闪光(tank_shot 同款, 180ms)
   if(drag?.kind==='box'){g.fillStyle='rgba(255,246,208,.18)';g.strokeStyle='#fff6d0';g.lineWidth=1.5;const x=Math.min(drag.x,drag.x2),y=Math.min(drag.y,drag.y2),w=Math.abs(drag.x2-drag.x),h=Math.abs(drag.y2-drag.y);g.fillRect(x,y,w,h);g.strokeRect(x,y,w,h)}
   if(over){g.fillStyle='rgba(20,18,10,.6)';g.fillRect(0,H/2-45,W,90);g.fillStyle='#ffd45c';g.textAlign='center';g.textBaseline='middle';g.font='bold 52px "PingFang SC","Microsoft YaHei",sans-serif';g.fillText(over==='win'?'胜利':'战败',W/2,H/2);g.textBaseline='alphabetic'}
   drawMini();

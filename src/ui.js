@@ -127,7 +127,7 @@ function ui(){
 }
 function pick(u,add){
  if(busy||over)return;pending=null;clearCaches();
- if(phase==='fire'){if(fireRunning)msg='开火执行中，暂不可操作。';else if(u.hp&&!u.side&&(targetsOf(u).length||firePlan.has(u))){shooter=u;sel=new Set([u]);msg=firePlan.has(u)?`<b>${u.name}</b> 已分配目标 <b>${firePlan.get(u).name}</b>：点红圈敌车可改目标，再点同一敌车取消分配。`:`<b>${u.name}</b> 可开火，点红圈内的敌车分配目标。`}else msg=`<b>${u.name}</b> 现在不能开火。`}
+ if(phase==='fire'){if(fireRunning)msg='开火执行中，暂不可操作。';else if(u.hp&&!u.side&&(targetsOf(u).length||firePlan.has(u))){if(add){if(sel.has(u))sel.delete(u);else sel.add(u);if(sel.has(u))shooter=u;else if(!sel.has(shooter))shooter=[...sel][0]||u;msg=`已选中 ${sel.size} 辆车：点红圈敌车把目标分配给选中车辆（Shift+点我方车增减选择）。`}else{shooter=u;sel=new Set([u]);msg=firePlan.has(u)?`<b>${u.name}</b> 已分配目标 <b>${firePlan.get(u).name}</b>：点红圈敌车可改目标，再点同一敌车取消分配。`:`<b>${u.name}</b> 可开火，点红圈内的敌车分配目标。`}}else msg=`<b>${u.name}</b> 现在不能开火。`}
  else{if(add){sel.has(u)?sel.delete(u):sel.add(u)}else sel=new Set([u]);if(phase==='plan')ensureValidMode();msg=describe(u.at)}
  ui();
 }
@@ -140,9 +140,15 @@ function tap(h,touch,add){
   if(fireRunning){msg='开火执行中…';return ui()}
   if(u&&u.hp&&u.side&&visible(u)){
    if(!shooter||shooter.side||!shooter.hp){msg=describe(h);return ui()}
-   if(firePlan.get(shooter)===u){firePlan.delete(shooter);pending=null;msg=`已取消 <b>${shooter.name}</b> 的射击分配（本回合不开火）。`;clearCaches();return ui()}
-   if(!shot(shooter,u)){const alt=alive(0).find(a=>shot(a,u));if(alt){shooter=alt;sel=new Set([alt]);clearCaches();pending=h;msg=describe(h)+'<br><b>已换射手，再点一次分配目标</b>'}else msg=describe(h);return ui()}
-   firePlan.set(shooter,u);pending=h;msg=`<b>${shooter.name}</b> → <b>${u.name}</b> 已分配射击。点其他我方车继续分配，全部定好后点“开始开火”。`;clearCaches();return ui();
+    const cand=[...sel].filter(x=>x.hp&&!x.side),shooters=cand.filter(x=>shot(x,u));
+    if(!shooters.length){
+     if(!shooter||shooter.side||!shooter.hp){msg=describe(h);return ui()}
+     if(firePlan.get(shooter)===u){firePlan.delete(shooter);pending=null;msg=`已取消 <b>${shooter.name}</b> 的射击分配（本回合不开火）。`;clearCaches();return ui()}
+     const alt=alive(0).find(a=>shot(a,u));if(alt){shooter=alt;sel=new Set([alt]);clearCaches();pending=h;msg=describe(h)+'<br><b>已换射手，再点一次分配目标</b>'}else msg=describe(h);return ui()}
+    if(shooters.every(x=>firePlan.get(x)===u)){shooters.forEach(x=>firePlan.delete(x));pending=null;msg=`已取消 <b>${shooters.length} 辆车</b> 对 <b>${u.name}</b> 的射击分配（本回合不开火）。`;clearCaches();return ui()}
+    shooters.forEach(x=>firePlan.set(x,u));pending=h;
+    msg=shooters.length>1?`<b>${shooters.length} 辆车</b> → <b>${u.name}</b> 已分配射击${cand.length>shooters.length?`（${cand.length-shooters.length} 辆选中车辆无法射击该目标）`:''}。点“开始开火”执行。`:`<b>${shooters[0].name}</b> → <b>${u.name}</b> 已分配射击。点其他我方车继续分配，全部定好后点“开始开火”。`;
+    clearCaches();return ui();
   }
   msg=describe(h);return ui();
  }
