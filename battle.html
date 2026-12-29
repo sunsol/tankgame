@@ -3,19 +3,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>/* 独立打开基础样式 */ body{margin:0} [hidden]{display:none!important}</style>
-<link rel="stylesheet" href="styles/main.css?v=16">
-<title>沙海装甲</title>
-<meta name="claude:search" content="沙海装甲：64×64 正方形网格沙漠坦克回合制战棋。内置钢铁骑士2全39款坦克真实穿深/TS/DEFENCE数据，车速按6=1格换算，统一使用JSON地图格式（敌人缺省为丘吉尔III），支持TS受弹值命中、部位击穿一发摧毁、车长负伤/阵亡。">
+<link rel="stylesheet" href="styles/main.css?v=17">
+<link rel="stylesheet" href="styles/avatar.css?v=17">
+<link rel="stylesheet" href="styles/tankcard.css?v=17">
+<title>钢铁骑士</title>
+<meta name="claude:search" content="钢铁骑士：64×64 正方形网格沙漠坦克回合制战棋。内置钢铁骑士2全39款坦克真实穿深/TS/DEFENCE数据，车速按6=1格换算，统一使用JSON地图格式（敌人缺省为丘吉尔III），支持TS受弹值命中、部位击穿一发摧毁、车长负伤/阵亡。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <!--
-  沙海装甲：64x64 沙漠坦克回合制战棋（静态多文件版，PC 优先）
+  钢铁骑士：64x64 沙漠坦克回合制战棋（静态多文件版，PC 优先）
   结构：styles/main.css + src/*.js（按原编号分区拆分）+ maps.json（12 图）
   规划见 PLAN.md；规则见 doc.txt；单文件旧版存于 legacy/game-legacy.html
 -->
 
 <body>
 <div class="wrap">
-<header><h1>沙海装甲 <small style="font-size:12px;opacity:.6">v5</small></h1><span id="status"></span></header>
+<header><h1>钢铁骑士 <small style="font-size:12px;opacity:.6">v5</small></h1><span id="status"></span></header>
 <div id="board"><canvas id="cv" aria-label="战场地图"></canvas><div id="info" role="status" aria-live="polite"></div><button id="go">执行移动</button></div>
 <div id="shotpop" hidden><iframe id="shotpopFrame" scrolling="no" title="我方开火特写"></iframe></div>
 <aside>
