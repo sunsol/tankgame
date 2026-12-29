@@ -23,4 +23,6 @@ let firePlan=new Map(),fireRunning=false; // 开火规划: shooter->target 映�
 let fireGray=new Set(); // 开火阶段无可射目标的坦克集合(每帧在 frame() 中刷新, tank() 据此染灰)
 /* 选项: 我方射击特写动画开关(保存在本浏览器) */
 let shotAnim=true;try{shotAnim=localStorage.getItem('tank-opt-shotanim')!=='0'}catch(e){}
+/* 教学指引开关(保存在本浏览器); 仅战役第一关显示 */
+let guideEnabled=true;try{guideEnabled=localStorage.getItem('tank-opt-guide-off')!=='1'}catch(e){}
 const shotAnimOn=()=>shotAnim;

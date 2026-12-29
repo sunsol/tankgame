@@ -48,7 +48,7 @@ function nearestFree(at){
  return cur;
 }
 function start(m,given){
- gen++;leaveEdit();emptyFx();mode='normal';units=[];gone=[];retreating=false;eventLog=[];roster=[];dep={bunkers:0,defense:false,rot:0,next:null,log:[]};hqIdx=-1;const count=[{},{}];
+ gen++;hideGuideTip();leaveEdit();emptyFx();mode='normal';units=[];gone=[];retreating=false;eventLog=[];roster=[];dep={bunkers:0,defense:false,rot:0,next:null,log:[]};hqIdx=-1;const count=[{},{}];
  const add=(t,s,at,face,orders=[])=>{
   const key=s===1?resolveEnemyTank(t):(Object.hasOwn(TANKS,t)?t:'4号D型');
   count[s][key]=(count[s][key]||0)+1;
@@ -117,6 +117,7 @@ function deploy(h){
   if(!u||units.includes(u)){msg=deployHint();return ui()}
   if(!canPlace(h)){msg='只能放在蓝色布阵区的可通行空格上。';return ui()}
   u.at=h;u.face=deployFace(h);units.push(u);dep.log.push({u});dep.rot=0;
+  showGuideTip('把坦克放在蓝色布阵区内；利用掩体能减少暴露，部署完成后点击“开始战斗”。');
   const i=roster.indexOf(u);dep.next=[...roster.slice(i+1),...roster.slice(0,i)].find(x=>!units.includes(x))||null;
  }
  clearCaches();refresh();msg=deployHint();ui();
@@ -129,6 +130,6 @@ function deployUndo(){
 }
 function rotateSelectedDeploy(){
  if(phase!=='deploy'||busy||over)return;
- dep.rot=(dep.rot+1)&7;msg=`下一辆车的朝向已顺时针转 ${dep.rot*45}°。`;ui();
+ dep.rot=(dep.rot+1)&7;msg=`下一辆车的朝向已顺时针转 ${dep.rot*45}°。`;showGuideTip('布阵时可按 R 调整下一辆坦克的朝向，让它面向预计交战方向。');ui();
 }
 

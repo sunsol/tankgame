@@ -103,7 +103,7 @@ function beginFirePlan(){
  const first=alive(0).find(u=>targetsOf(u).length);
  shooter=first||null;sel=new Set(first?[first]:[]);pending=null;busy=false;clearCaches();
  msg=first?`开火规划（第 ${turn} 回合）：点我方车辆选射手，或拖框(Shift+点车可增减)多选后点同一红圈敌车一并分配；再点同一目标取消分配，未分配的车本回合不开火。全部定好后点“开始开火”。`:'本回合我方没有可射击的目标（无视线或快速移动中）。点“开始开火”跳过我方射击。';
- ui();
+ ui();showGuideTip('红圈标记可射击的敌车，悬停可查看命中率；分配目标后，点击“开始开火”才会射击。');
 }
 /* 执行次序：按射手反应 ag 从高到低；同 ag 组内两方交替，每方内部随机抽取，起始方随机 */
 function fireOrder(list){
@@ -286,16 +286,16 @@ function endFire(){
 }
 async function act(){
  if(busy||over)return;
- if(phase==='plan'){const list=[...sel].length?[...sel]:alive(0);if(!list.length)return;aiSide(list);predictFriendlyBlocks();msg=`参谋已为 ${list.length} 辆车下令，检查后点“执行移动”。`+blockWarningHTML();pending=null;ui()}
- else if(phase==='fire'&&!fireRunning){let n=0;for(const u of alive(0)){const b=bestTarget(u);if(b){firePlan.set(u,b.t);n++}}msg=`参谋已为 ${n} 辆我方车规划射击目标，检查后点“开始开火”。`;ui()}
+ if(phase==='plan'){const list=[...sel].length?[...sel]:alive(0);if(!list.length)return;aiSide(list);predictFriendlyBlocks();msg=`参谋已为 ${list.length} 辆车下令，检查后点“执行移动”。`+blockWarningHTML();pending=null;showGuideTip('参谋代劳会自动安排所选坦克的行动；执行前先检查路线，避免把车辆送进狭窄通道。');ui()}
+ else if(phase==='fire'&&!fireRunning){let n=0;for(const u of alive(0)){const b=bestTarget(u);if(b){firePlan.set(u,b.t);n++}}msg=`参谋已为 ${n} 辆我方车规划射击目标，检查后点“开始开火”。`;showGuideTip('参谋会自动选择可射击目标；开火前检查分配，避免多辆坦克浪费火力攻击同一目标。');ui()}
 }
 function go(){
  if(over){if(CAMPAIGN)return Campaign.advanceToReport();return start(mission)}if(busy)return;
  if(phase==='deploy'){
   if(!deployDone()){msg=deployHint();return ui()}
   if(!alive(1).length){msg='这张地图没有敌军，请先在“地图编辑器”中添加敌军。';return ui()}
-  phase='plan';mode='normal';sel=new Set();clearCaches();ensureValidMode();msg='第 1 回合，下达移动命令。';return ui();
+  phase='plan';mode='normal';sel=new Set();clearCaches();ensureValidMode();msg='第 1 回合，下达移动命令。';showGuideTip('战斗开始后，先选中我方坦克，再选择移动方式并点击地图指定目的地。');return ui();
  }
- if(phase==='plan')execute();else if(phase==='fire'&&!fireRunning)startFireExec();
+ if(phase==='plan'){execute();if(!showGuideOnce('crew-es','坦克手健壮强度越高，坦克被击毁时越有机会负伤生还。'))showGuideTip('确认路线后点击“执行移动”；双方移动结束后，就可以为我方坦克分配射击目标。')}else if(phase==='fire'&&!fireRunning){startFireExec();showGuideOnce('crew-ag','坦克手反应速度越高，越容易抢在敌人之前开火、掌握先手。')}
 }
 

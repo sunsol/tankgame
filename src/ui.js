@@ -39,14 +39,14 @@ function setMode(m){
   const extra=m==='fast'?'直线，本回合射击命中为 0。':m==='normal'?'2/3 距离窄扇形，命中减半。':m==='slow'?'1/3 距离宽扇形，命中减 1/3。':'1/2 距离直线后退，命中减半。';
   msg=`${MODES[m].n}：${extra}`;
  }
- pending=null;ui();
+ pending=null;showGuideTip(guideModeTip(m,list.length>1));ui();
 }
 for(const [i,k] of MODE_ORDER.entries()){const b=document.createElement('button');b.dataset.m=k;b.textContent=MODES[k].n;b.onclick=()=>setMode(k);$('modes').appendChild(b)}
 /* 多选专用的两个移动方式 */
 const GROUP_STYLES={form:['阵型','保持阵型匀速移动'],gather:['集中','集结到目的地']};
 function setGroupStyle(k){
  if(busy||over||phase!=='plan'||[...sel].filter(u=>u.hp&&!u.side).length<2)return;
- groupStyle=k;mode='normal';pending=null;reachCache.key='';msg=`${GROUP_STYLES[k][0]}：${GROUP_STYLES[k][1]}。`;ui();
+ groupStyle=k;mode='normal';pending=null;reachCache.key='';msg=`${GROUP_STYLES[k][0]}：${GROUP_STYLES[k][1]}。`;showGuideTip(k==='gather'?'多辆坦克选择“集中”后会向同一片区域靠拢；目标附近空间越宽，越容易展开。':'“阵型”适合整体推进或撤离，可让多辆坦克尽量保持相对位置。');ui();
 }
 for(const [k,[n,tip]] of Object.entries(GROUP_STYLES)){const b=document.createElement('button');b.dataset.g=k;b.textContent=n;b.title=tip;b.hidden=true;b.onclick=()=>setGroupStyle(k);$('modes').appendChild(b)}
 function orderText(u){
@@ -132,19 +132,19 @@ function tap(h,touch,add){
     const cand=[...sel].filter(x=>x.hp&&!x.side),shooters=cand.filter(x=>shot(x,u));
     if(!shooters.length){
      if(!shooter||shooter.side||!shooter.hp){msg='先点一辆我方车作为射手。';return ui()}
-     if(firePlan.get(shooter)===u){firePlan.delete(shooter);pending=null;msg=`已取消 <b>${shooter.name}</b> 的射击分配（本回合不开火）。`;clearCaches();return ui()}
+     if(firePlan.get(shooter)===u){firePlan.delete(shooter);pending=null;msg=`已取消 <b>${shooter.name}</b> 的射击分配（本回合不开火）。`;clearCaches();showGuideTip('点选已分配的敌车可以取消射击；取消后该坦克本回合不会开火。');return ui()}
      const alt=alive(0).find(a=>shot(a,u));if(alt){shooter=alt;sel=new Set([alt]);clearCaches();pending=h;msg='<b>已换射手，再点一次分配目标</b>'}else msg=`我方没有车能打到 <b>${u.name}</b>。`;return ui()}
-    if(shooters.every(x=>firePlan.get(x)===u)){shooters.forEach(x=>firePlan.delete(x));pending=null;msg=`已取消 <b>${shooters.length} 辆车</b> 对 <b>${u.name}</b> 的射击分配（本回合不开火）。`;clearCaches();return ui()}
+    if(shooters.every(x=>firePlan.get(x)===u)){shooters.forEach(x=>firePlan.delete(x));pending=null;msg=`已取消 <b>${shooters.length} 辆车</b> 对 <b>${u.name}</b> 的射击分配（本回合不开火）。`;clearCaches();showGuideTip('点选已分配的敌车可以取消射击；取消后这些坦克本回合不会开火。');return ui()}
     shooters.forEach(x=>firePlan.set(x,u));pending=h;
     msg=shooters.length>1?`<b>${shooters.length} 辆车</b> → <b>${u.name}</b> 已分配射击${cand.length>shooters.length?`（${cand.length-shooters.length} 辆选中车辆无法射击该目标）`:''}。点“开始开火”执行。`:`<b>${shooters[0].name}</b> → <b>${u.name}</b> 已分配射击。点其他我方车继续分配，全部定好后点“开始开火”。`;
-    clearCaches();return ui();
+    clearCaches();showGuideTip(guideShotTargetTip(shooters,u));return ui();
   }
   return ui();
  }
  if(!alive(0).length)return ui();
  if(u&&u.side&&visible(u)&&mode!=='turn'&&!sel.size){return ui()}
  const list=[...sel].filter(x=>x.hp);if(!list.length){msg='先选车。';return ui()}
- if(mode==='turn'){const res=orderTurn(list,h);msg=(res.ok?`${res.ok} 辆车将原地转向。`:shiftReason(list[0].prevMode,'turn'))+blockWarningHTML()}
+ if(mode==='turn'){const res=orderTurn(list,h);msg=(res.ok?`${res.ok} 辆车将原地转向。`:shiftReason(list[0].prevMode,'turn'))+blockWarningHTML();if(res.ok)showGuideTip('尽量让坦克车体正面朝向敌人；侧甲和后甲更容易被击穿。固定炮坦克还要靠转动车头调整射界。')}
  else if(mode==='stop'){msg=list.length>1?'当前是“停止”。先选“阵型”或“集中”再点目标。':'当前是“停止”。先选速度再下路线。'}
  else{
   const append=wpMode||add;let targets=[h];
@@ -152,14 +152,14 @@ function tap(h,touch,add){
   const res=orderMove(list,targets,mode,{straight:append,append});
   if(res.squad){
    msg=res.ok?`${res.ok} 辆车保持队形移动（${MODES[res.mode].n}`+(res.maxTurns>1?`，预计 ${res.maxTurns} 回合`:'')+'）。'+squadWarn(res)+blockWarningHTML():res.reason;
-   if(res.ok&&wpMode&&!touch){wpMode=false;setWpBtn()}
+   if(res.ok){showGuideTip(guideRouteTip({multi:true}));if(wpMode&&!touch){wpMode=false;setWpBtn()}}
   }else if(res.gather){
    const names=res.stuck.map(u=>u.name).join('、');
    msg=(res.ok?`${res.ok} 辆车向目标周围 ${res.size}×${res.size} 集中（最高${MODES[mode].n}；本回合${res.speeds}`+(res.maxTurns>1?`，最远约 ${res.maxTurns} 回合`:'')+'）。':(res.arrived||res.turned||res.outer?'':'本回合没有车能向目标移动。'))+(res.outer?`${res.outer} 辆车因 5×5 内挤不进，停在 7×7 外圈。`:'')+(res.turned?`${res.turned} 辆车先原地转向。`:'')+(res.arrived?`${res.arrived} 辆车已在 ${res.size}×${res.size} 区域内。`:'')+(names?`${names} 按当前最高速度无法朝目标移动。`:'')+(res.skipped?`${res.skipped} 辆车本回合不能使用该速度。`:'')+blockWarningHTML();
-   if(res.ok&&wpMode&&!touch){wpMode=false;setWpBtn()}
+   if(res.ok){showGuideTip(guideRouteTip({gather:true}));if(wpMode&&!touch){wpMode=false;setWpBtn()}}
   }else if(res.ok){
    msg=`${res.ok} 辆车已下令（${MODES[mode].n}`+(targets.length>1?`，${targets.length} 个途经点`:'')+(res.maxTurns>1?`，预计 ${res.maxTurns} 回合`:'')+(res.merged?'，已合并为圈1':'')+(res.formation?'，保持队形平移':'')+(res.straight?'，走直线不绕路':'')+'）。'+blockWarningHTML();
-   if(wpMode&&!touch){wpMode=false;setWpBtn()}
+   showGuideTip(guideRouteTip({via:targets.length>1||append}));if(wpMode&&!touch){wpMode=false;setWpBtn()}
   }else if(res.skipped===list.length)msg=shiftReason(list[0].prevMode,mode);
   else msg='按当前速度与限制范围无法朝该方向前进。';
  }

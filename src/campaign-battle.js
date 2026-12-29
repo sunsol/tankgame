@@ -110,6 +110,7 @@ function startCampaignBattle(){
  msg=`<b>第 ${s.battles+1} 战 · ${st.title}</b>（敌军：${b.faction==='uk'?'英军':'美军'}）<br>`+
   (st.type==='attack'?'进攻：消灭敌军或占领总部。':'防守：守住总部，消灭全部来犯之敌。')+' '+deployHint();
  sel=new Set(alive(0).slice(0,1));refresh();home();ui();
+ if(Number(b.stage)===1)showGuideOnce('tiger-license','战役中，坦克手晋升到大校后，才有资格驾驶虎式坦克。');
 }
 
 /* 战斗结束 -> 写入存档并转到结算页 */

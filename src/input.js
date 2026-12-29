@@ -48,8 +48,9 @@ mini.addEventListener('pointerdown',e=>{mini.setPointerCapture(e.pointerId);mini
 
 function deselect(){sel.clear();shooter=null;pending=null;wpMode=false;setWpBtn();clearCaches();msg='已取消选择。';ui()}
 $('go').onclick=go;
-$('opts').onclick=()=>{$('optanim').checked=shotAnim;$('optbox').hidden=false};
+$('opts').onclick=()=>{$('optanim').checked=shotAnim;$('optguide').checked=!guideEnabled;$('optbox').hidden=false};
 $('optanim').onchange=e=>{shotAnim=e.target.checked;try{localStorage.setItem('tank-opt-shotanim',shotAnim?'1':'0')}catch(_){}};
+$('optguide').onchange=e=>{guideEnabled=!e.target.checked;try{localStorage.setItem('tank-opt-guide-off',e.target.checked?'1':'0')}catch(_){}if(!guideEnabled)hideGuideTip()};
 $('optclose').onclick=()=>{$('optbox').hidden=true};
 $('optbox').onmousedown=e=>{if(e.target===$('optbox'))$('optbox').hidden=true};$('auto').onclick=act;
 $('all').onclick=()=>{if(busy||over||phase==='fire'||phase==='deploy')return;sel=new Set(alive(0));if(phase==='plan')ensureValidMode();clearCaches();msg='全队已选中。';ui()};
