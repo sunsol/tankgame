@@ -205,7 +205,7 @@ function showShotPop(o){
  const pr=new Promise(res=>{shotPopResolve=res});
  shotPopT0=performance.now();pop.hidden=false;$('foecard').hidden=true;
  fr.style.height='';
- fr.src=`tank_shot.html?v=3&n=${++shotPopN}#${encodeURIComponent(JSON.stringify(o))}`;
+ fr.src=`tank_shot.html?v=4&n=${++shotPopN}#${encodeURIComponent(JSON.stringify(o))}`;
  shotPopTimer=setTimeout(closeShotPop,6600); // 自动关闭: 动画时间线 6.2s
  return pr;
 }

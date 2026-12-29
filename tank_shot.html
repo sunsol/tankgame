@@ -44,6 +44,7 @@ td input{width:4.2em}
  <div class="scroll"><table id="tb"></table></div>
 </div>
 </main>
+<script src="src/sfx.js?v=1"></script>
 <script>
 const TANKS=[["4号D型",[37,40,37,60,80,60],[33,25,23,33,20,22]],["3号突击炮E型",[20,30,20,60,80,60],[85,30,30,55,30,33]],["3号G型",[35,42,35,60,80,60],[34,37,33,36,30,33]],["3号突击炮F型",[20,30,20,60,80,60],[85,30,30,55,30,33]],["3号J型",[35,42,35,60,80,60],[57,37,33,60,30,55]],["黄鼠狼II",[35,40,35,50,70,50],[18,16,0,38,15,14]],["4号F型",[37,43,37,60,80,60],[55,37,34,55,20,22]],["3号突击炮G型",[20,30,20,60,80,60],[136,34,30,88,34,55]],["4号H型",[37,43,37,60,80,60],[88,37,34,88,30,22]],["4号驱逐车(Lang)",[10,15,10,60,80,60],[120,52,33,120,52,33]],["豹D型",[49,51,49,72,105,72],[88,56,58,93,56,52]],["犀牛",[50,60,50,60,80,60],[13,11,11,26,22,23]],["豹G型",[49,51,49,72,105,72],[121,56,58,124,65,52]],["猎豹",[20,28,20,72,105,72],[128,65,54,128,65,52]],["虎I",[63,67,63,77,115,77],[110,80,80,125,80,90]],["象式",[65,75,65,80,120,80],[240,104,96,220,80,80]],["虎王",[63,75,63,80,120,80],[203,96,96,225,100,104]],["猎虎",[65,75,65,80,120,80],[287,100,88,225,100,104]],["十字军I",[28,33,28,55,75,55],[42,26,30,29,27,27]],["十字军III",[28,33,28,55,75,55],[51,32,37,41,27,27]],["瓦伦丁VIII",[30,36,30,55,75,55],[65,65,65,60,43,60]],["丘吉尔III",[52,55,52,68,100,68],[90,76,76,101,76,50]],["克伦威尔IV",[42,46,42,64,85,64],[76,63,57,63,32,32]],["丘吉尔VII",[52,55,52,68,100,68],[152,94,94,140,95,50]],["彗星",[46,50,46,68,100,68],[101,63,57,76,32,32]],["萤火虫",[41,45,41,67,83,67],[98,53,63,79,38,45]],["百夫长II",[50,60,50,70,105,70],[121,83,76,121,76,17]],["百夫长III",[51,63,51,70,105,70],[150,83,76,121,50,17]],["M3斯图亚特",[26,26,26,51,72,51],[41,31,31,43,25,25]],["M3李",[45,45,45,68,83,68],[82,57,57,77,38,38]],["M4/75",[41,45,41,67,83,67],[98,51,51,79,38,41]],["M4/76",[42,46,42,67,83,67],[99,69,63,97,38,45]],["M36",[44,51,44,65,83,65],[91,45,38,79,53,49]],["M26",[54,65,54,70,110,70],[148,83,79,147,76,52]],["M26E4",[54,65,54,70,110,70],[148,83,79,147,76,52]],["KV1",[50,56,50,73,110,73],[103,86,86,97,75,52]],["T34B",[37,46,37,63,86,63],[87,58,58,72,63,67]],["KV85",[49,57,49,73,110,73],[126,126,126,169,90,97]],["斯大林III",[44,58,44,70,117,70],[310,161,161,198,168,130]]];
 const $=id=>document.getElementById(id), cv=$('cv'), g=cv.getContext('2d');
@@ -144,25 +145,6 @@ function line(){
  return L[Math.floor(Math.random()*L.length)]}
 
 /* ---------- 音效（Web Audio 实时合成，不需要音频文件） ---------- */
-function synth(ac){
- const out=ac.createDynamicsCompressor();out.connect(ac.destination);
- const buf=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
- const env=(t,dur,vol,att=.004)=>{const v=ac.createGain();v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(vol,t+att);v.gain.exponentialRampToValueAtTime(.0001,t+dur);v.connect(out);return v};
- const noise=(t,dur,type,f0,f1,vol,att,q=.8)=>{const n=ac.createBufferSource(),f=ac.createBiquadFilter();n.buffer=buf;f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+dur);n.connect(f);f.connect(env(t,dur,vol,att));n.start(t,Math.random()*.5);n.stop(t+dur)};
- const tone=(t,dur,type,f0,f1,vol,att)=>{const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);o.connect(env(t,dur,vol,att));o.start(t);o.stop(t+dur);return o};
- return{
-  gun(k){const t=ac.currentTime;
-   if(k===0){noise(t,.13,'highpass',2500,900,.9);tone(t,.16,'square',260,70,.35);noise(t+.02,.3,'lowpass',1800,200,.25)}
-   else if(k===1){noise(t,.08,'highpass',1800,800,.8);noise(t,.6,'lowpass',3200,220,1);tone(t,.42,'sine',150,38,1)}
-   else{noise(t,.07,'highpass',1200,600,.8);noise(t,1.6,'lowpass',1600,60,1.2);tone(t,1.1,'sine',95,24,1.3);tone(t,.3,'triangle',190,45,.6);noise(t+.28,1.1,'lowpass',500,60,.45,.05)}},
-  miss(){const t=ac.currentTime;noise(t,.45,'bandpass',3200,450,.7,.12,7);tone(t,.4,'sine',1500,420,.12,.1);noise(t+.55,.7,'lowpass',420,60,.55,.02)},
-  bounce(){const t=ac.currentTime;noise(t,.06,'highpass',3000,2000,.9);
-   [[523,.9,.35],[1187,.7,.28],[1873,.5,.2],[2790,.35,.14]].forEach(([f,len,v])=>tone(t,len,'triangle',f,f*.985,v));
-   const o=tone(t+.06,.75,'sine',2900,650,.3,.03),l=ac.createOscillator(),a=ac.createGain();l.frequency.value=28;a.gain.value=90;l.connect(a);a.connect(o.frequency);l.start(t);l.stop(t+.82)},
-  kill(){const t=ac.currentTime;noise(t,.1,'highpass',2000,800,1);noise(t,2.4,'lowpass',4500,55,1.4);tone(t,1.3,'sine',85,20,1.4);
-   [.22,.48,.85].forEach(x=>{noise(t+x,.5,'lowpass',1500,90,.8);tone(t+x,.3,'sine',110,35,.6)});
-   for(let i=0;i<26;i++)noise(t+.4+Math.random()*1.8,.03+Math.random()*.05,'bandpass',900+Math.random()*3000,600,.12+Math.random()*.2)}
- }}
 let AC=null,SFX=null;
 function unlock(){ // 浏览器要求：声音必须由一次点击/按键开启
  const C=window.AudioContext||window.webkitAudioContext;if(!C)return;

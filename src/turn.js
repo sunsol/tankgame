@@ -3,6 +3,8 @@
  * ================ 8. 回合流程（同时移动 + 规划开火） ================
  */
 const wait=ms=>new Promise(r=>setTimeout(r,reduce?Math.min(ms,40):ms));
+const isDefense=()=>!!CAMPAIGN&&Campaign.stage(CAMPAIGN.battle.stage).type==='defense';
+const enemyBeaten=()=>alive(1).length<=(isDefense()?2:0);
 function checkHQWin(){
  if(hqIdx<0||over)return false;
  if(CAMPAIGN&&Campaign.stage(CAMPAIGN.battle.stage).type==='defense'){
@@ -11,8 +13,8 @@ function checkHQWin(){
  }
  const u=units.find(u=>u.hp>0&&!u.side&&u.at===hqIdx);
  if(!u)return false;
- const wnd=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='负伤').length;
- const kia=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='阵亡').length;
+ const wnd=allUnits().filter(u=>!u.side&&!u.hp&&u.cmdr==='负伤').length;
+ const kia=allUnits().filter(u=>!u.side&&!u.hp&&u.cmdr==='阵亡').length;
  over='win';phase='plan';busy=false;
  msg=`占领总部！${u.name} 已抵达总部格，本场进攻获胜（共 ${turn} 回合，损失 ${wnd+kia} 辆：车长负伤 ${wnd}，阵亡 ${kia}）。`;
  return true;
@@ -34,6 +36,7 @@ async function execute(){
  for(const m of movers){if(m.bump){m.u.bump=true;m.u.bumpT=m.bumpT}}
  for(const u of stuck){u.bump=true;u.bumpT=0;fx.push({k:'txt',at:u.at,v:'受阻',c:'#fff3c4',t0:performance.now(),d:1200,u})}
  msg='双方同时移动…';ui();
+ const stopEngine=movers.some(m=>!m.u.side||visible(m.u))||turners.some(x=>!x.u.side)?startEngine():null;
  const dur=reduce?100:2200,t0=performance.now();let lastVis=0;
  while(my===gen){
   const k=Math.min(1,(performance.now()-t0)/dur);
@@ -54,6 +57,7 @@ async function execute(){
   if(performance.now()-lastVis>150){refresh();lastVis=performance.now()}
   if(k>=1)break;await wait(16);
  }
+ stopEngine?.();
  if(my!==gen)return;
  for(const m of movers){const e=m.keys.at(-1);m.u.at=e.at;m.u.face=e.face;m.u.draw=null;m.u.drawFace=null;if(m.u.bump)fx.push({k:'txt',at:e.at,v:'受阻',c:'#fff3c4',t0:performance.now(),d:1200,u:m.u})}
  for(const tr of turners)tr.u.drawFace=null;
@@ -167,6 +171,7 @@ async function fire(a,t){
  fx.push({k:'tr',a:muzzle,b:hit?to:missPt,t0:now0,d:trDur});
  await wait(reduce?200:trDur);
  if(my!==gen)return;
+ if(!popup)playImpact(resKind); // 特写窗里已播过命中声
  let v='未命中',c='#eee',detail='未命中';
  if(hit){
   const pt=ppt;
@@ -182,7 +187,7 @@ async function fire(a,t){
     fx.push({k:'boom',at:t.at,t0:performance.now(),d:250,r:.32});
     t.hitT0=performance.now();spawnBurst({xy:to,kinds:[['spark',26],['smoke',5]]}); // 未击穿: 火花四溅
    }else{
-    t.hp=0;a.tp=(a.tp??0)+1;c='#ffd45c'; // tp 功勋计数
+    t.hp=0;t.deadTurn=turn;a.tp=(a.tp??0)+1;c='#ffd45c'; // tp 功勋计数
     if(t.side===0){
      t.cmdr=Math.random()*100<(100-(t.st??50))?'阵亡':'负伤'; // st 强壮 50 时为 50/50
      v=`击毁·车长${t.cmdr}`;
@@ -204,13 +209,13 @@ async function fire(a,t){
  fx.push({k:'txt',at:t.at,v,c,t0:performance.now(),d:1200});
  msg=`${a.name} → ${t.name}：${detail}`;
  if(!t.hp){t.goals=[];t.order=null;t.planned=false;sel.delete(t);refresh()}
- if(!alive(1).length){
-  const wnd=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='负伤').length;
-  const kia=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='阵亡').length;
-  over='win';msg=`胜利！共 ${turn} 回合，损失 ${wnd+kia} 辆（车长负伤 ${wnd}，阵亡 ${kia}）。`;
+ if(enemyBeaten()){
+  const wnd=allUnits().filter(u=>!u.side&&!u.hp&&u.cmdr==='负伤').length;
+  const kia=allUnits().filter(u=>!u.side&&!u.hp&&u.cmdr==='阵亡').length;
+  over='win';msg=(alive(1).length?`敌军只剩 ${alive(1).length} 辆，已经撤退。`:'')+`胜利！共 ${turn} 回合，损失 ${wnd+kia} 辆（车长负伤 ${wnd}，阵亡 ${kia}）。`;
  }else if(!alive(0).length){
-  const wnd=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='负伤').length;
-  const kia=units.filter(u=>!u.side&&!u.hp&&u.cmdr==='阵亡').length;
+  const wnd=allUnits().filter(u=>!u.side&&!u.hp&&u.cmdr==='负伤').length;
+  const kia=allUnits().filter(u=>!u.side&&!u.hp&&u.cmdr==='阵亡').length;
   over='lose';msg=`全队被击毁（车长负伤 ${wnd}，阵亡 ${kia}）。`+(CAMPAIGN?'':'点“重新开始”。');
  }
  $('info').innerHTML=msg;if(over){busy=false;ui()}else await wait(620);
@@ -218,6 +223,8 @@ async function fire(a,t){
 }
 function endFire(){
  phase='plan';shooter=null;pending=null;busy=false;fireRunning=false;firePlan=new Map();turn++;clearCaches();
+ /* 残骸保留两个回合后从战场清除(战果统计仍算在 gone 里) */
+ for(let i=units.length-1;i>=0;i--){const u=units[i];if(!u.hp&&turn-(u.deadTurn??turn)>2)gone.push(...units.splice(i,1))}
  for(const u of units){u.fired=false;u.prevMode=u.bump?'crash':u.mode;u.planned=false;u.order=null}
  refresh();sel=new Set();mode='normal';
  let n=0,broken=0,shortWarn='';

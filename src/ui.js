@@ -50,14 +50,13 @@ function setGroupStyle(k){
 }
 for(const [k,[n,tip]] of Object.entries(GROUP_STYLES)){const b=document.createElement('button');b.dataset.g=k;b.textContent=n;b.title=tip;b.hidden=true;b.onclick=()=>setGroupStyle(k);$('modes').appendChild(b)}
 function orderText(u){
- if(phase==='deploy')return units.includes(u)?`已布放 朝${FACE_ARROW[u.face]}`:'待布放';
- if(phase==='fire')return u.fired?'已开火':!u.side&&firePlan.has(u)?`→${firePlan.get(u).name}`:`${MODES[u.mode].n} · 未分配`;
+ if(phase==='deploy')return units.includes(u)?'已布放':'待布放';
+ if(phase==='fire')return u.fired||firePlan.has(u)?'开火':'待规划';
  const wTag=blockedUnits.has(u)?' <span class="warn">⚠受阻</span>':'';
- if(!u.planned||!u.order)return`待令 · 上:${prevLabel(u.prevMode)}${wTag}`;
- if(u.order.mode==='stop')return`已设停止${wTag}`;
- if(u.order.mode==='turn')return`转向 ${FACE_ARROW[u.order.face]}${wTag}`;
- const turns=u.order.plan?.length||1,steps=u.order.path?u.order.path.length-1:0;
- return`${MODES[u.order.mode].n} ${steps}格`+(turns>1?`·${turns}回合`:'')+wTag;
+ if(!u.planned||!u.order)return`待令${wTag}`;
+ if(u.order.mode==='stop')return`停止${wTag}`;
+ if(u.order.mode==='turn')return`转向${wTag}`;
+ return`${MODES[u.order.mode].n} ${u.order.path?u.order.path.length-1:0}格`+wTag;
 }
 /* 信息栏描述：编辑模式下鼠标悬停在敌方坦克位置时同时显示所在地形提示说明 */
 function describe(h){

@@ -42,11 +42,12 @@ button.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 #cards .crew-card{width:100%;height:100%;font-size:var(--fs,12px);gap:.35em;padding:.2em .3em;align-items:center}
 #cards .crew-left{width:4.8em;gap:.15em}
 #cards .crew-portrait{width:4.6em;height:4.6em}
-#cards .crew-attrs{gap:.2em;min-width:0}
-#cards .crew-attr{gap:.1em}
-#cards .crew-bar{height:1.05em}
+#cards .crew-attrs{flex-direction:row;flex-wrap:wrap;align-content:center;justify-content:space-between;row-gap:.5em;column-gap:0;min-width:0;padding:0 .2em}
+#cards .crew-attrrow{display:contents}
+#cards .crew-attr{gap:.2em;flex:1}
+#cards .crew-bar{height:2.9em}
 #cards .crew-portrait::after,#cards .crew-attr::after{display:none}
-.slot-info{font-size:10px;color:var(--dim);text-align:center;line-height:1.25;white-space:nowrap;overflow:hidden}
+.slot-info{flex:0 0 100%;font-size:11px;color:var(--dim);text-align:center;line-height:1.3;white-space:nowrap;overflow:hidden}
 .slot-info .kia{color:#ff8a68}
 .slot-info .wnd,.slot-info .warn{color:#ffd45c}
 #foecard{position:absolute;z-index:20;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:196px;box-sizing:border-box;padding:6px;background:rgba(32,24,20,.96);border:1px solid #66a190;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.55)}
@@ -80,3 +81,5 @@ table.bk td:first-child,table.bk th:first-child{text-align:left}
 #optbox h2{margin:0;font-size:18px;color:var(--accent)}
 #optbox label{display:flex;justify-content:flex-start;gap:8px;align-items:center;cursor:pointer}
 #optbox input{width:auto;flex:none;margin:0}
+#tip{position:fixed;z-index:70;pointer-events:none;background:#0d0f0c;border:1px solid #ffd454;color:#ffd454;font-size:12px;font-weight:700;line-height:1.4;padding:3px 8px;border-radius:4px;text-align:center;white-space:nowrap}
+#tip[hidden]{display:none}

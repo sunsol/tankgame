@@ -48,7 +48,7 @@ function nearestFree(at){
  return cur;
 }
 function start(m,given){
- gen++;leaveEdit();emptyFx();mode='normal';units=[];roster=[];dep={bunkers:0,defense:false,rot:0,next:null,log:[]};hqIdx=-1;const count=[{},{}];
+ gen++;leaveEdit();emptyFx();mode='normal';units=[];gone=[];roster=[];dep={bunkers:0,defense:false,rot:0,next:null,log:[]};hqIdx=-1;const count=[{},{}];
  const add=(t,s,at,face,orders=[])=>{
   const key=s===1?resolveEnemyTank(t):(Object.hasOwn(TANKS,t)?t:'4号D型');
   count[s][key]=(count[s][key]||0)+1;

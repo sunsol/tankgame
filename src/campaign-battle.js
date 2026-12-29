@@ -115,7 +115,7 @@ function startCampaignBattle(){
 /* 战斗结束 -> 写入存档并转到结算页 */
 function campaignFinish(){
  if(campaignDone)return;campaignDone=true;
- const foes=units.filter(u=>u.side===1),mine=units.filter(u=>u.side===0);
+ const foes=allUnits().filter(u=>u.side===1),mine=allUnits().filter(u=>u.side===0);
  Campaign.settle({
   win:over==='win',retreat:over==='retreat',hq:units.some(u=>!u.side&&u.hp&&u.at===hqIdx),
   enemyNames:foes.map(u=>u.type),destroyed:foes.map((u,i)=>u.hp?-1:i).filter(i=>i>=0),

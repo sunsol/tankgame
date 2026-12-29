@@ -23,12 +23,12 @@ function renderCards(){
  const key=`${gen}|${box.clientWidth}x${box.clientHeight}|`+roster.map(u=>`${u.name}|${u.tp}|${sel.has(u)}|${next(u)}|${status(u)}`).join();
  if(key===cardsKey)return;cardsKey=key;
  const rowH=Math.max(70,Math.min(112,Math.floor((box.clientHeight-4*4)/5))),scroll=box.scrollTop;
- box.textContent='';box.style.setProperty('--row',rowH+'px');box.style.setProperty('--fs',Math.max(9,Math.min(13,(rowH-10)/6.4))+'px');
+ box.textContent='';$('tip').hidden=true;box.style.setProperty('--row',rowH+'px');box.style.setProperty('--fs',Math.max(9,Math.min(13,(rowH-10)/6.4))+'px');
  for(const u of roster){
-  const d=document.createElement('div'),placed=units.includes(u);
+  const d=document.createElement('div'),placed=units.includes(u)||gone.includes(u);
   d.className='slot'+(sel.has(u)||next(u)?' on':'')+(u.hp?'':' dead')+(placed?'':' pending');
   d.innerHTML=CrewAvatar.crewCardHTML(crewOf(u),160);
-  d.querySelector('.crew-attrs').insertAdjacentHTML('beforeend',`<div class="slot-info">${TANKS[u.type].n}<br>${status(u)}</div>`);
+  d.querySelector('.crew-attrs').insertAdjacentHTML('beforeend',`<div class="slot-info">${status(u)}</div>`);
   if(u.hp)d.onclick=e=>{
    if(phase==='deploy'){if(placed)focus(u.at);else{dep.next=u;msg=deployHint();ui()}return}
    pick(u,e.shiftKey);focus(u.at);
@@ -37,6 +37,17 @@ function renderCards(){
  }
  box.scrollTop=scroll;
 }
+/* 属性条悬停提示: 上行名称, 下行数值 */
+$('cards').addEventListener('mousemove',e=>{
+ const bar=e.target.closest('.crew-attr'),tip=$('tip');
+ if(!bar){tip.hidden=true;return}
+ tip.innerHTML=bar.dataset.tip.split('：').map(x=>`<div>${x}</div>`).join('');tip.hidden=false;
+ const r=bar.getBoundingClientRect();
+ tip.style.left=Math.min(innerWidth-tip.offsetWidth-4,Math.max(4,r.left+r.width/2-tip.offsetWidth/2))+'px';
+ tip.style.top=(r.top-tip.offsetHeight-6)+'px';
+});
+$('cards').addEventListener('mouseleave',()=>{$('tip').hidden=true});
+$('cards').addEventListener('scroll',()=>{$('tip').hidden=true});
 new ResizeObserver(()=>{if(units&&phase!=='edit')renderCards()}).observe($('cards'));
 
 /* 鼠标指着坦克(我方或看得见的敌车)时, 在旁边浮出坦克卡和人员卡(每帧由 frame() 调用) */
