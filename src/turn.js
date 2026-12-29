@@ -70,7 +70,7 @@ async function execute(){
 function beginFirePlan(){
  phase='fire';fireRunning=false;firePlan=new Map();
  boxMode=false;$('box').classList.remove('on');$('box').setAttribute('aria-pressed','false');
- for(const u of alive(1)){const b=bestTarget(u);if(b)firePlan.set(u,b.t)}
+ for(const u of alive(1)){const b=bestEnemyTarget(u);if(b)firePlan.set(u,b.t)}
  if(!firePlan.size&&!alive(0).some(u=>targetsOf(u).length)){endFire();msg+='（双方均无可开火目标，已自动跳过开火阶段。）';ui();return}
  const first=alive(0).find(u=>targetsOf(u).length);
  shooter=first||null;sel=new Set(first?[first]:[]);pending=null;busy=false;clearCaches();
@@ -102,10 +102,14 @@ async function startFireExec(){
  for(const o of seq){
   if(my!==gen)return;
   if(over)break;
-  if(o.a.hp<=0||o.t.hp<=0)continue;
-  shooter=o.a;pending=o.t;focus(o.a.at);ui();
+  if(o.a.hp<=0)continue;
+  let target=o.t;
+  // 敌方前一辆坦克击毁目标后, 尚未开火的坦克立即重新分配目标, 避免浪费射击机会。
+  if(o.a.side&&(!target||target.hp<=0))target=bestEnemyTarget(o.a)?.t||null;
+  if(!target||target.hp<=0)continue;
+  shooter=o.a;pending=target;focus(o.a.at);ui();
   await wait(300);if(my!==gen)return;
-  await fire(o.a,o.t);
+  await fire(o.a,target);
   pending=null;
   if(over)break;
   await wait(700); // 两发之间留间隔(弹窗关闭后不再几乎立即开下一发)

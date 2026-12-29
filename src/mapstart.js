@@ -34,7 +34,7 @@ async function loadMapFiles(files,target){
 
 const emptyFx=()=>{fx=[];known=[null,null];pending=hover=shooter=drag=null;busy=false;over=null;turn=1;wpMode=false;blockWarnings=[];blockedUnits=new Map();clearCaches()};
 /* 构造单位：hp=1（击穿即毁），skill 默认 50，cmdr 仅我方用于记录阵亡/负伤 */
-const mkUnit=(t,s,at,face,n)=>({type:t,side:s,at,hp:1,skill:50,ag:50,st:50,tp:0,cmdr:'正常',face,turretAng:null,drawTurret:null,mode:'stop',prevMode:'stop',order:null,planned:false,goals:[],goalMode:null,fired:false,draw:null,drawFace:null,name:(s?'敌':'')+t+(n>1?n:'')});
+const mkUnit=(t,s,at,face,n)=>({type:t,side:s,at,hp:1,skill:50,ag:50,st:50,tp:0,cmdr:'正常',face,turretAng:null,drawTurret:null,mode:'stop',prevMode:'stop',order:null,planned:false,goals:[],goalMode:null,fired:false,draw:null,drawFace:null,presetOrders:[],presetEnabled:false,presetIndex:0,presetWaitIndex:-1,presetWaitLeft:0,presetTargetIndex:-1,presetTarget:-1,name:(s?'敌':'')+t+(n>1?n:'')});
 let zone=new Set(),custom=null;
 /* roster=我方全部车辆(含未布放); 布放后才进入 units。dep=布阵状态 */
 let roster=[],dep={bunkers:0,defense:false,rot:0,next:null,log:[]};
@@ -49,10 +49,12 @@ function nearestFree(at){
 }
 function start(m,given){
  gen++;leaveEdit();emptyFx();mode='normal';units=[];roster=[];dep={bunkers:0,defense:false,rot:0,next:null,log:[]};hqIdx=-1;const count=[{},{}];
- const add=(t,s,at,face)=>{
+ const add=(t,s,at,face,orders=[])=>{
   const key=s===1?resolveEnemyTank(t):(Object.hasOwn(TANKS,t)?t:'4号D型');
   count[s][key]=(count[s][key]||0)+1;
-  units.push(mkUnit(key,s,at,face,count[s][key]));
+  const u=mkUnit(key,s,at,face,count[s][key]);
+  if(s===1)u.presetOrders=Array.isArray(orders)?orders.map(o=>({...o})):[];
+  units.push(u);
  };
  const def=given?checkDef(given):loadMaps()[m]?checkDef(loadMaps()[m]):null;
  if(!def){
@@ -65,9 +67,9 @@ function start(m,given){
  map.links=def.links?.length?def.links.map(l=>[...l]):rebuildLinks(map,def.w,def.h);
  zone=new Set(def.zone);
  hqIdx=Number.isInteger(def.hq)&&def.hq>=0&&def.hq<def.w*def.h?def.hq:[...def.cells].indexOf('q');
- def.enemies.forEach(e=>add(e.t,1,e.at,e.face));
+ def.enemies.forEach(e=>add(e.t,1,e.at,e.face,e.orders));
  if(Number.isInteger(def.eskill))for(const u of units)if(u.side===1)u.skill=def.eskill; // 敌军乘员射击能力按地图固定
- // 注: def.enemies[].orders 为原版预设路线数据, 已随地图存入 maps.json 并由 checkDef 保留; AI 暂不使用(仍走 aiPlan)
+ // def.enemies[].orders 作为单位预设路线保存在 presetOrders；是否执行由具体战斗类型决定。
  if(zone.size>0){
   const meList=def.me?.length?def.me:(def.enemies.length>0?defaultMeSquad(def.name):[]);
   for(const t of meList){const key=Object.hasOwn(TANKS,t)?t:'4号D型';count[0][key]=(count[0][key]||0)+1;roster.push(mkUnit(key,0,-1,6,count[0][key]))}

@@ -14,12 +14,12 @@ function faceWeights(angleDeg){
  if(angleDeg<=90){const s=Math.min(4,Math.round(angleDeg/22.5));return[[0,4-s],[1,s]].filter(x=>x[1]>0)}
  const r=Math.min(4,Math.round((angleDeg-90)/22.5));return[[1,4-r],[2,r]].filter(x=>x[1]>0);
 }
-function shot(a,t,at=a.at,face=a.face){
- const rawD=dist(at,t.at),A=TANKS[a.type],T=TANKS[t.type];
+function shot(a,t,at=a.at,face=a.face,targetAt=t.at,targetFace=t.face){
+ const rawD=dist(at,targetAt),A=TANKS[a.type],T=TANKS[t.type];
  if(!A||!T)return null;
- if(rawD>A.rg+.01||offAngle(at,t.at,face)>A.fire/2+.1||!shotLOS(at,t.at))return null;
+ if(rawD>A.rg+.01||offAngle(at,targetAt,face)>A.fire/2+.1||!shotLOS(at,targetAt))return null;
  const d=Math.round(rawD*10)/10,dInt=Math.floor(rawD+.001),df=distFactor(dInt);
- const terKey=map[t.at],ter=TER[terKey],o=offAngle(t.at,at,t.face),wf=faceWeights(o);
+ const terKey=map[targetAt],ter=TER[terKey],o=offAngle(targetAt,at,targetFace),wf=faceWeights(o);
  const names=['正面','侧面','背面'],parts=[];let totalTS=0;
  if(terKey==='bunker'||terKey==='hq'){ // 阵地/总部同规则: 只算炮塔TS + 掩体半TS, 不算车体
   for(const [fi,w] of wf){parts.push({label:`炮塔${names[fi]}`,ts:T.tTS[fi]*w,def:T.tDef[fi],bunker:false});totalTS+=T.tTS[fi]*w}

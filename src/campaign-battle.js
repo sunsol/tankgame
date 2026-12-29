@@ -13,23 +13,65 @@ function bfsCells(def, from){
  }
  return out;
 }
-/* 防守关: 我方布阵区在总部周围, 敌军从地图边缘随机一条道路进入 */
+/* 防守关: 从多个边缘道路入口分路进攻, 避免全军挤在同一条通道。 */
 function defenseSetup(def, count, rnd){
- const{w,h}=def,hq=def.hq,near=bfsCells(def,hq);
- const zone=near.slice(0,90).map(x=>x[0]);
- const edge=i=>i%w===0||i%w===w-1||i<w||i>=w*(h-1);
- const road=i=>'rb'.includes(def.cells[i]);
+ const{w,h}=def,hq=def.hq,near=bfsCells(def,hq),zone=near.slice(0,90).map(x=>x[0]);
+ const edge=i=>i%w===0||i%w===w-1||i<w||i>=w*(h-1),road=i=>'rb'.includes(def.cells[i]);
  let entries=near.filter(([i,d])=>d>=20&&edge(i)&&road(i));
  if(!entries.length)entries=near.filter(([i])=>edge(i)&&road(i));
  if(!entries.length)entries=near.filter(([i,d])=>edge(i)&&d>=20);
- const entry=entries[Math.floor(rnd()*entries.length)][0];
- const spots=[],from=bfsCells(def,entry).filter(([i])=>i!==hq&&!zone.includes(i));
- from.sort((a,b)=>(a[1]+(road(a[0])?0:3))-(b[1]+(road(b[0])?0:3)));
- for(const[i]of from){if(spots.length>=count)break;spots.push(i)}
+ if(!entries.length)entries=near.filter(([i])=>edge(i));
+ // 优先选择相距较远、尽可能位于不同边缘的入口; 地图只有一条可用通道时自然退化为单路进攻。
+ const sideOf=i=>{const x=i%w,y=(i/w)|0,ds=[['W',x],['E',w-1-x],['N',y],['S',h-1-y]];ds.sort((a,b)=>a[1]-b[1]);return ds[0][0]};
+ const laneCount=Math.min(entries.length,count>=10?3:count>=6?2:1),chosen=[];
+ if(entries.length){
+  const first=entries.reduce((a,b)=>a[1]<=b[1]?a:b);chosen.push(first);
+  while(chosen.length<laneCount){
+   let best=null,bestScore=-1e9;
+   for(const e of entries){if(chosen.some(x=>x[0]===e[0]))continue;
+    const x=e[0]%w,y=(e[0]/w)|0,spread=Math.min(...chosen.map(z=>Math.hypot(x-z[0]%w,y-((z[0]/w)|0))));
+    const freshSide=chosen.some(z=>sideOf(z[0])===sideOf(e[0]))?0:1;
+    const score=spread+freshSide*18+Math.min(20,e[1]*.12)+(rnd()-.5)*.25;
+    if(score>bestScore){best=e;bestScore=score}
+   }
+   if(!best)break;chosen.push(best);
+  }
+ }
+ const lanes=chosen.map(x=>x[0]),quotas=lanes.map((_,i)=>Math.floor(count/lanes.length)+(i<count%lanes.length?1:0));
+ const used=new Set(),enemies=[],zoneSet=new Set(zone);
  const head=(a,b)=>((Math.round(Math.atan2(((b/w)|0)-((a/w)|0),b%w-a%w)/(Math.PI/4))%8)+8)%8;
- return{zone,enemies:spots.map(at=>({at,face:head(at,hq),orders:[]}))};
+ lanes.forEach((entry,lane)=>{
+  const from=bfsCells(def,entry).filter(([i])=>i!==hq&&!zoneSet.has(i));
+  from.sort((a,b)=>(a[1]+(road(a[0])?0:3))-(b[1]+(road(b[0])?0:3))||a[1]-b[1]);
+  let added=0;
+  for(const[i]of from){if(added>=quotas[lane])break;if(used.has(i))continue;
+   used.add(i);enemies.push({at:i,face:head(i,hq),orders:[],entry,lane,laneCount:lanes.length});added++;
+  }
+ });
+ // 极端地图的通路可能重叠, 若某一路可用格不足, 从任意尚未占用的可通行格补足。
+ if(enemies.length<count){
+  const all=near.filter(([i])=>!zoneSet.has(i)&&!used.has(i)&&TER[DECODE[def.cells[i]]].c<99).sort((a,b)=>a[1]-b[1]);
+  for(const[i]of all){if(enemies.length>=count)break;used.add(i);const lane=enemies.length%Math.max(1,lanes.length),entry=lanes[lane]??i;enemies.push({at:i,face:head(i,hq),orders:[],entry,lane,laneCount:lanes.length})}
+ }
+ return{zone,enemies,lanes};
 }
-
+/* 每个进攻路线上生成一条到总部的通道距离场, 供 AI 保持各自的进攻方向。 */
+function assaultLaneDistance(entry){
+ const prev=new Int32Array(CELLS).fill(-1),q=[entry];prev[entry]=entry;let end=-1;
+ for(let qi=0;qi<q.length;qi++){
+  const a=q[qi];if(a===hqIdx){end=a;break}
+  for(let d=0;d<8;d++){const b=NB[a][d];if(b<0||prev[b]>=0||TER[map[b]].c>=99||cornerBlocked(a,d))continue;prev[b]=a;q.push(b)}
+ }
+ const lane=new Int16Array(CELLS).fill(99);if(end<0)return lane;
+ const route=[];for(let a=end;;a=prev[a]){route.push(a);if(a===entry||prev[a]===a)break}route.reverse();
+ const spread=[...route];for(const a of route)lane[a]=0;
+ // 通道两侧也允许少量机动, 但离开本路过远会受到评分惩罚。
+ for(let qi=0;qi<spread.length;qi++){
+  const a=spread[qi],nd=lane[a]+1;if(nd>6)continue;
+  for(let d=0;d<8;d++){const b=NB[a][d];if(b<0||TER[map[b]].c>=99||cornerBlocked(a,d)||lane[b]<=nd)continue;lane[b]=nd;spread.push(b)}
+ }
+ return lane;
+}
 function startCampaignBattle(){
  const s=Campaign.fillRoster(CAMPAIGN),b=s.battle,st=Campaign.stage(b.stage),rnd=seeded(b.seed);
  const variants=CAMPAIGN_MAPS.filter(m=>m.place===st.place);
@@ -42,6 +84,16 @@ function startCampaignBattle(){
  def.me=crew.map(p=>p.tank);def.name=st.title;
  start(st.title,def);
  roster.forEach((u,i)=>{const p=crew[i];Object.assign(u,{crewId:p.id,name:p.name,skill:p.hr,ag:p.ag,st:p.es,person:{...p}})});
+ if(st.type==='attack')for(const u of units.filter(u=>u.side)){u.presetEnabled=!!u.presetOrders.length;u.presetIndex=0;u.presetWaitIndex=-1;u.presetWaitLeft=0;}
+ if(st.type==='defense'){
+  const foes=units.filter(u=>u.side),laneFields=new Map();
+  foes.forEach((u,i)=>{
+   const plan=def.enemies[i]||{},lane=Number.isInteger(plan.lane)?plan.lane:0,entry=Number.isInteger(plan.entry)?plan.entry:u.at;
+   if(!laneFields.has(lane))laneFields.set(lane,assaultLaneDistance(entry));
+   u.assaultLane=lane;u.assaultEntry=entry;u.assaultLaneDistance=laneFields.get(lane);
+   u.assaultRole=TANKS[u.type]?.fixed?'support':lane===0?'main':'flank';
+  });
+ }
  /* 敌方乘员: hr/ag 按战役表 ±5 浮动(实际参与命中与开火顺序), es/td 随机(td 随关卡递增) */
  const ri=(a,b)=>a+Math.floor(rnd()*(b-a+1)),clamp100=v=>Math.max(1,Math.min(100,v));
  const[hr,ag]=ENEMY_CREW_STATS[st.id-1],pool=CREW_NAMES.en.slice();
