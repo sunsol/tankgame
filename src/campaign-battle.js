@@ -128,7 +128,7 @@ Campaign.advanceToReport=()=>{location.href=Campaign.url('battle-end')};
 function retreat(){
  if(!CAMPAIGN||over||busy||phase==='deploy')return;
  if(!confirm('确定撤退？进攻撤退按失败结算。'))return;
- over='retreat';msg='全军撤退，本场进攻失败。';ui();
+ over='retreat';msg='全军撤退，本场进攻失败。';logEvent(msg);ui();
 }
 
 /* 测试用: 随机生成一个战果并结束本场 */

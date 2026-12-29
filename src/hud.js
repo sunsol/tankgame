@@ -50,13 +50,25 @@ $('cards').addEventListener('mouseleave',()=>{$('tip').hidden=true});
 $('cards').addEventListener('scroll',()=>{$('tip').hidden=true});
 new ResizeObserver(()=>{if(units&&phase!=='edit')renderCards()}).observe($('cards'));
 
+/* 坦克卡上方的一行瞄准/状态文字 */
+function aimLine(u){
+ if(u.side){
+  if(phase!=='fire'||!shooter||shooter.side||!shooter.hp)return'';
+  const x=shot(shooter,u);
+  return x?`<b>命中 ${x.hit}%</b>（${x.d}格 / ${Math.round(x.d*200)}m）`:`<span class="no">打不到：超出射程、${TANKS[shooter.type].fixed?'固定炮射界':'射界'}或被遮挡</span>`;
+ }
+ if(phase==='fire'&&!targetsOf(u).length&&!firePlan.has(u))return'<span class="no">现在不能开火</span>';
+ if(phase!=='plan')return'';
+ const w=blockedUnits.get(u);
+ return`上回合：${prevLabel(u.prevMode)}`+(w?`<br><span class="no">⚠ 预测将被 ${w.blocker.name} 堵住</span>`:'');
+}
 /* 鼠标指着坦克(我方或看得见的敌车)时, 在旁边浮出坦克卡和人员卡(每帧由 frame() 调用) */
 let foeKey='';
 function updateFoeCard(){
  const el=$('foecard'),u=hover!==null&&phase!=='edit'&&!drag&&units.find(o=>o.at===hover&&o.hp);
  if(!u||!visible(u)){el.hidden=true;return}
- const key=`${gen}|${u.side}|${units.indexOf(u)}|${u.name}|${u.tp}`;
- if(key!==foeKey){foeKey=key;el.className=u.side?'foe':'mine';el.innerHTML=tankHTML(u,180)+crewHTML(u,180)}
+ const line=aimLine(u),key=`${gen}|${u.side}|${units.indexOf(u)}|${u.name}|${u.tp}|${line}`;
+ if(key!==foeKey){foeKey=key;el.className=u.side?'foe':'mine';el.innerHTML=(line?`<div class="aim">${line}</div>`:'')+tankHTML(u,180)+crewHTML(u,180)}
  el.hidden=false;
  const[x,y]=POS[u.at],sx=(x-cam.x)*cam.z,sy=(y-cam.y)*cam.z,gap=cam.z*.8+8;
  const left=sx+gap+el.offsetWidth<=W?sx+gap:sx-gap-el.offsetWidth;
@@ -67,5 +79,36 @@ function updateFoeCard(){
 /* 顶栏提示分级: 警告(黄) / 错误(红) / 普通 */
 new MutationObserver(()=>{
  const el=$('info'),t=el.textContent;
- el.className=t.includes('⚠')?'warn':/不能|无法|打不到|先选|缺少|没有敌军|不对|失败/.test(t)?'err':'';
+ el.classList.toggle('warn',t.includes('⚠'));el.classList.toggle('err',!t.includes('⚠')&&/不能|无法|打不到|先选|缺少|没有敌军|不对|失败/.test(t));
 }).observe($('info'),{childList:true,characterData:true,subtree:true});
+
+/* 顶栏右侧固定地形栏: 只随鼠标变化, 不占用消息栏 */
+function terrainHTML(h){
+ if(h===null||!map||phase==='edit')return'';
+ const ter=TER[map[h]],u=unitAt(h),bw=phase==='plan'?blockWarnings.find(w=>w.hitAt===h):null;
+ const extra=[ter.y===0?'挡视线':ter.y>=3?`视野-${ter.y}`:'',ter.cover<1?`受弹×${ter.cover}`:(map[h]==='bunker'||map[h]==='hq')?'掩蔽车体/半TS':'',zone.has(h)&&phase==='deploy'?'布阵区':''];
+ if(u&&!u.hp&&visible(u))extra.push(`残骸${u.side?'':`（车长${u.cmdr}）`}`);
+ if(bw)extra.push(`<span class="warn">⚠ ${bw.u.name} 会被挡在此格</span>`);
+ return`<div>(${col(h)},${row(h)}) <b>${ter.n}</b>　${ter.c>=99?'不可通行':'移动 '+ter.c/2}</div><div>${extra.filter(Boolean).join('　')}</div>`;
+}
+let terKey='';
+function updateTerrain(){const html=terrainHTML(hover);if(html!==terKey){terKey=html;$('terrain').innerHTML=html}}
+
+/* 战斗记录: 消息栏只显示当前一条, 事件另存一份, 点消息栏或“记录”展开 */
+function logEvent(html){
+ eventLog.push({turn,html});
+ const el=$('info');el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
+ if(!$('logbox').hidden)renderLog();
+}
+function renderLog(){
+ let out='',last=null;
+ for(let i=eventLog.length-1;i>=0;i--){const e=eventLog[i];if(e.turn!==last){last=e.turn;out+=`<h3>第 ${e.turn} 回合</h3>`}out+=`<p>${e.html}</p>`}
+ $('logbox').innerHTML=out||'<p class="none">本场还没有战斗事件。</p>';
+}
+function showLog(on){
+ const box=$('logbox');box.hidden=!on;$('logbtn').setAttribute('aria-expanded',on);
+ if(on){renderLog();box.scrollTop=0}
+}
+for(const id of ['logbtn','info'])$(id).addEventListener('click',()=>showLog($('logbox').hidden));
+addEventListener('pointerdown',e=>{if(!$('logbox').hidden&&!e.target.closest('#logbox,#logbtn,#info'))showLog(false)},true);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('logbox').hidden){showLog(false);e.stopImmediatePropagation()}},true);

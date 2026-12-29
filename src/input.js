@@ -19,7 +19,7 @@ cv.addEventListener('pointermove',e=>{
   if(Math.hypot(x-drag.x,y-drag.y)>(drag.touch?12:7)){drag.moved=true;drag.kind=drag.kind.replace('?','')}
   if(drag.moved&&drag.kind==='pan'){cam.x-=(x-drag.lx)/cam.z;cam.y-=(y-drag.ly)/cam.z;clamp()}
   drag.lx=x;drag.ly=y;return}
- if(e.pointerType==='mouse'&&map){const h=cellAt(x,y);if(h!==hover){hover=h;if(!busy&&!over)$('info').innerHTML=h!==null?describe(h):msg}}
+ if(e.pointerType==='mouse'&&map){const h=cellAt(x,y);if(h!==hover){hover=h;if(phase==='edit'&&!busy)$('info').innerHTML=h!==null?describe(h):msg}}
 });
 cv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){hover=null;$('info').innerHTML=msg}});
 const release=e=>{pointers.delete(e.pointerId);if(pointers.size<2)pinch=null};

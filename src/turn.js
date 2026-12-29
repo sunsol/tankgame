@@ -4,19 +4,37 @@
  */
 const wait=ms=>new Promise(r=>setTimeout(r,reduce?Math.min(ms,40):ms));
 const isDefense=()=>!!CAMPAIGN&&Campaign.stage(CAMPAIGN.battle.stage).type==='defense';
-const enemyBeaten=()=>alive(1).length<=(isDefense()?2:0);
+const enemyBeaten=()=>!alive(1).length;
+const ownLosses=()=>{const n=c=>allUnits().filter(u=>!u.side&&!u.hp&&u.cmdr===c).length;return{wnd:n('负伤'),kia:n('阵亡')}};
+/* 防守关: 敌军打到只剩 2 辆时开始撤退(不再开火, 只向地图边缘跑), 全部撤出或被击毁后结束 */
+function checkRetreat(){
+ if(retreating||over||!isDefense()||!alive(1).length||alive(1).length>2)return false;
+ retreating=true;retreatTurn=turn;
+ for(const u of alive(1)){firePlan.delete(u);u.presetEnabled=false}
+ return true;
+}
+function winText(){
+ const{wnd,kia}=ownLosses(),out=gone.filter(u=>u.side&&u.hp>0).length;
+ return(out?`敌军残部 ${out} 辆撤出战场。`:'')+`胜利！共 ${turn} 回合，损失 ${wnd+kia} 辆（车长负伤 ${wnd}，阵亡 ${kia}）。`;
+}
+/* 撤退中的敌车开到地图边缘即离场(超过 30 回合仍被堵住的也视为撤出) */
+function leaveMap(){
+ if(!retreating)return 0;let n=0;
+ for(let i=units.length-1;i>=0;i--){const u=units[i];if(u.side&&u.hp>0&&(isEdge(u.at)||turn-retreatTurn>30)){gone.push(...units.splice(i,1));n++}}
+ return n;
+}
 function checkHQWin(){
  if(hqIdx<0||over)return false;
  if(CAMPAIGN&&Campaign.stage(CAMPAIGN.battle.stage).type==='defense'){
-  if(!units.some(u=>u.hp>0&&u.side&&u.at===hqIdx))return false;
-  over='lose';phase='plan';busy=false;msg='总部被敌军占领，防守失败。';return true;
+  if(retreating||!units.some(u=>u.hp>0&&u.side&&u.at===hqIdx))return false;
+  over='lose';phase='plan';busy=false;msg='总部被敌军占领，防守失败。';logEvent(msg);return true;
  }
  const u=units.find(u=>u.hp>0&&!u.side&&u.at===hqIdx);
  if(!u)return false;
  const wnd=allUnits().filter(u=>!u.side&&!u.hp&&u.cmdr==='负伤').length;
  const kia=allUnits().filter(u=>!u.side&&!u.hp&&u.cmdr==='阵亡').length;
  over='win';phase='plan';busy=false;
- msg=`占领总部！${u.name} 已抵达总部格，本场进攻获胜（共 ${turn} 回合，损失 ${wnd+kia} 辆：车长负伤 ${wnd}，阵亡 ${kia}）。`;
+ msg=`占领总部！${u.name} 已抵达总部格，本场进攻获胜（共 ${turn} 回合，损失 ${wnd+kia} 辆：车长负伤 ${wnd}，阵亡 ${kia}）。`;logEvent(msg);
  return true;
 }
 async function execute(){
@@ -68,13 +86,19 @@ async function execute(){
   if(u.bump){u.goals=[];u.squad=null}
   else if(u.goals?.length){for(const k of movers.find(m=>m.u===u)?.keys||[])if(k.at===u.goals[0])u.goals.shift()}
  }
- refresh();if(checkHQWin()){ui();return}busy=false;beginFirePlan();
+ const left=leaveMap();
+ refresh();
+ if(left&&enemyBeaten()){over='win';phase='plan';busy=false;msg=winText();logEvent(msg);ui();return}
+ for(const u of units)if(!u.side&&u.hp&&u.bump)logEvent(`<b>${u.name}</b> 移动受阻。`);
+ if(left&&!enemyBeaten())logEvent(`${left} 辆敌车撤出战场。`);
+ if(checkHQWin()){ui();return}busy=false;beginFirePlan();
+ if(left){msg=`${left} 辆敌车已撤出战场。`+msg;ui()}
 }
 /* ---- 开火规划阶段：敌方自动分配最优目标，玩家逐车点选分配（未分配=不开火），点“开始开火”后统一执行 ---- */
 function beginFirePlan(){
  phase='fire';fireRunning=false;firePlan=new Map();
  boxMode=false;$('box').classList.remove('on');$('box').setAttribute('aria-pressed','false');
- for(const u of alive(1)){const b=bestEnemyTarget(u);if(b)firePlan.set(u,b.t)}
+ if(!retreating)for(const u of alive(1)){const b=bestEnemyTarget(u);if(b)firePlan.set(u,b.t)}
  if(!firePlan.size&&!alive(0).some(u=>targetsOf(u).length)){endFire();msg+='（双方均无可开火目标，已自动跳过开火阶段。）';ui();return}
  const first=alive(0).find(u=>targetsOf(u).length);
  shooter=first||null;sel=new Set(first?[first]:[]);pending=null;busy=false;clearCaches();
@@ -106,10 +130,8 @@ async function startFireExec(){
  for(const o of seq){
   if(my!==gen)return;
   if(over)break;
-  if(o.a.hp<=0)continue;
+  if(o.a.hp<=0||(o.a.side&&retreating))continue;
   let target=o.t;
-  // 敌方前一辆坦克击毁目标后, 尚未开火的坦克立即重新分配目标, 避免浪费射击机会。
-  if(o.a.side&&(!target||target.hp<=0))target=bestEnemyTarget(o.a)?.t||null;
   if(!target||target.hp<=0)continue;
   shooter=o.a;pending=target;focus(o.a.at);ui();
   await wait(300);if(my!==gen)return;
@@ -207,17 +229,18 @@ async function fire(a,t){
  }
  if(!hit){bubbleSay(a,resLine);spawnBurst({xy:missPt,kinds:[['dust',16],['smoke',3]]})} // 射手气泡: 射偏; 落点扬尘
  fx.push({k:'txt',at:t.at,v,c,t0:performance.now(),d:1200});
- msg=`${a.name} → ${t.name}：${detail}`;
+ msg=`${a.name} → ${t.name}：${detail}`;logEvent(msg);
+ if(t.side)for(const o of alive(1))if(o===t||dist(o.at,t.at)<=5)o.alert={turn,by:a};
  if(!t.hp){t.goals=[];t.order=null;t.planned=false;sel.delete(t);refresh()}
  if(enemyBeaten()){
-  const wnd=allUnits().filter(u=>!u.side&&!u.hp&&u.cmdr==='负伤').length;
-  const kia=allUnits().filter(u=>!u.side&&!u.hp&&u.cmdr==='阵亡').length;
-  over='win';msg=(alive(1).length?`敌军只剩 ${alive(1).length} 辆，已经撤退。`:'')+`胜利！共 ${turn} 回合，损失 ${wnd+kia} 辆（车长负伤 ${wnd}，阵亡 ${kia}）。`;
+  over='win';msg=winText();
  }else if(!alive(0).length){
   const wnd=allUnits().filter(u=>!u.side&&!u.hp&&u.cmdr==='负伤').length;
   const kia=allUnits().filter(u=>!u.side&&!u.hp&&u.cmdr==='阵亡').length;
   over='lose';msg=`全队被击毁（车长负伤 ${wnd}，阵亡 ${kia}）。`+(CAMPAIGN?'':'点“重新开始”。');
  }
+ if(over)logEvent(msg);
+ if(checkRetreat()){logEvent(`敌军只剩 ${alive(1).length} 辆，开始撤退。`);msg+=`<br><span style="color:#ffd45c">敌军只剩 ${alive(1).length} 辆，开始撤退！</span>`;}
  $('info').innerHTML=msg;if(over){busy=false;ui()}else await wait(620);
  if(over)return;
 }
@@ -259,7 +282,7 @@ function endFire(){
  }
  coastFastUnits(alive(0));
  predictFriendlyBlocks();ensureValidMode();
- msg=`第 ${turn} 回合，下达移动命令。`+(n?`${n} 辆车自动延续多回合途经点。`:'')+(broken?`<br><span style="color:#ffd45c">⚠ ${broken} 个编队无法保持阵型到达目标点，已停止续走，请重新下令。</span>`:'')+shortWarn+blockWarningHTML();ui();
+ msg=(retreating?`敌军撤退中（剩 ${alive(1).length} 辆）。`:'')+`第 ${turn} 回合，下达移动命令。`+(n?`${n} 辆车自动延续多回合途经点。`:'')+(broken?`<br><span style="color:#ffd45c">⚠ ${broken} 个编队无法保持阵型到达目标点，已停止续走，请重新下令。</span>`:'')+shortWarn+blockWarningHTML();ui();
 }
 async function act(){
  if(busy||over)return;

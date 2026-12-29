@@ -50,7 +50,7 @@ function mergePaths(p1,p2,budget){
  const total=Math.max(budget,c,1);for(const s of out)s.t=s.cost/total;return out;
 }
 function field(target){
- const d=new Int32Array(CELLS).fill(99999),b=[[target]];d[target]=0;
+ const from=Array.isArray(target)?target:[target],d=new Int32Array(CELLS).fill(99999),b=[[...from]];for(const t of from)d[t]=0;
  for(let c=0;c<b.length;c++)for(const a of b[c]||[]){if(d[a]!==c)continue;
   for(let dir=0;dir<8;dir++){const n=NB[a][dir];if(n<0||TER[map[n]].c>=99||cornerBlocked(a,dir))continue;
    const w=TER[map[a]].c>=99?4:stepCost(map[a],dir&1);if(c+w<d[n]){d[n]=c+w;(b[c+w]||(b[c+w]=[])).push(n)}}}

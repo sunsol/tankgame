@@ -300,7 +300,7 @@ function frame(){
   }
   if(phase==='plan'&&!busy)for(const u of alive(0))drawPlannedOrder(u);
   if(phase==='plan'&&!busy)drawBlockWarnings();
-  fireGray=phase==='fire'?new Set(units.filter(u=>u.hp&&!firePlan.has(u)&&!targetsOf(u).length)):new Set();
+  fireGray=phase==='fire'?new Set(units.filter(u=>!u.side&&u.hp&&!firePlan.has(u)&&!targetsOf(u).length)):new Set(); // 只给我方染灰, 敌车保持原色
   for(const u of units)if(!u.hp&&(clear||vis.has(u.at)))tank(u);
   for(const u of units)if(u.hp&&visible(u))tank(u);
   if(phase==='plan'&&!busy)for(const u of alive(0))drawOrderBadge(u);
@@ -328,7 +328,7 @@ function frame(){
   if(flashT0){const fk=(performance.now()-flashT0)/180;if(fk<1){g.fillStyle=`rgba(255,240,200,${(1-fk)*.35})`;g.fillRect(0,0,W,H)}else flashT0=0} // 击毁闪光(tank_shot 同款, 180ms)
   if(drag?.kind==='box'){g.fillStyle='rgba(255,246,208,.18)';g.strokeStyle='#fff6d0';g.lineWidth=1.5;const x=Math.min(drag.x,drag.x2),y=Math.min(drag.y,drag.y2),w=Math.abs(drag.x2-drag.x),h=Math.abs(drag.y2-drag.y);g.fillRect(x,y,w,h);g.strokeRect(x,y,w,h)}
   if(over){g.fillStyle='rgba(20,18,10,.6)';g.fillRect(0,H/2-45,W,90);g.fillStyle='#ffd45c';g.textAlign='center';g.textBaseline='middle';g.font='bold 52px "PingFang SC","Microsoft YaHei",sans-serif';g.fillText(over==='win'?'胜利':'战败',W/2,H/2);g.textBaseline='alphabetic'}
-  updateFoeCard();
+  updateFoeCard();updateTerrain();
  }catch(e){console.error(e)}
  finally{requestAnimationFrame(frame)}
 }

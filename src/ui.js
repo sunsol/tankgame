@@ -23,8 +23,8 @@ function setMode(m){
  const list=[...sel].filter(u=>u.hp&&!u.side);
  if(list.length>1&&!['stop','turn'].includes(m)){
   if(m==='rev'||m==='fast')msg=`多选时不能使用“${MODES[m].n}”。`;
-  else if(groupStyle==='form')msg='“阵型”移动不能选速度；要设定速度请切换到“集中”。';
-  else{mode=m;pending=null;reachCache.key='';msg=`集中：最高速度设为“${MODES[m].n}”，各车为避免互堵可能用更低速度。`}
+  else if(groupStyle==='form')msg='“阵型”移动不能选速度。';
+  else{mode=m;pending=null;reachCache.key='';msg=`集中：最高速度设为“${MODES[m].n}”。`}
   return ui();
  }
  if(list.length&&!list.some(u=>canShift(u.prevMode,m))){msg=shiftReason(list[0].prevMode,m);return ui()}
@@ -43,7 +43,7 @@ function setMode(m){
 }
 for(const [i,k] of MODE_ORDER.entries()){const b=document.createElement('button');b.dataset.m=k;b.textContent=MODES[k].n;b.onclick=()=>setMode(k);$('modes').appendChild(b)}
 /* 多选专用的两个移动方式 */
-const GROUP_STYLES={form:['阵型','保持相对位置，全队以最慢者的速度移动（常速，不行则慢速）'],gather:['集中','各车分散到目标点周围 5×5 内（位置不够时 7×7），各自规划；可选常速/慢速作为最高速度']};
+const GROUP_STYLES={form:['阵型','保持阵型匀速移动'],gather:['集中','集结到目的地']};
 function setGroupStyle(k){
  if(busy||over||phase!=='plan'||[...sel].filter(u=>u.hp&&!u.side).length<2)return;
  groupStyle=k;mode='normal';pending=null;reachCache.key='';msg=`${GROUP_STYLES[k][0]}：${GROUP_STYLES[k][1]}。`;ui();
@@ -117,7 +117,7 @@ function ui(){
 function pick(u,add){
  if(busy||over)return;pending=null;clearCaches();
  if(phase==='fire'){if(fireRunning)msg='开火执行中，暂不可操作。';else if(u.hp&&!u.side&&(targetsOf(u).length||firePlan.has(u))){if(add){if(sel.has(u))sel.delete(u);else sel.add(u);if(sel.has(u))shooter=u;else if(!sel.has(shooter))shooter=[...sel][0]||u;msg=`已选中 ${sel.size} 辆车：点红圈敌车把目标分配给选中车辆（Shift+点我方车增减选择）。`}else{shooter=u;sel=new Set([u]);msg=firePlan.has(u)?`<b>${u.name}</b> 已分配目标 <b>${firePlan.get(u).name}</b>：点红圈敌车可改目标，再点同一敌车取消分配。`:`<b>${u.name}</b> 可开火，点红圈内的敌车分配目标。`}}else msg=`<b>${u.name}</b> 现在不能开火。`}
- else{if(add){sel.has(u)?sel.delete(u):sel.add(u)}else sel=new Set([u]);if(phase==='plan')ensureValidMode();msg=describe(u.at)}
+ else{if(add){sel.has(u)?sel.delete(u):sel.add(u)}else sel=new Set([u]);if(phase==='plan')ensureValidMode();msg=sel.size>1?`已选中 ${sel.size} 辆车。`:sel.has(u)?`已选中 <b>${u.name}</b>。`:'已取消选择。'}
  ui();
 }
 function tap(h,touch,add){
@@ -128,21 +128,21 @@ function tap(h,touch,add){
  if(phase==='fire'){
   if(fireRunning){msg='开火执行中…';return ui()}
   if(u&&u.hp&&u.side&&visible(u)){
-   if(!shooter||shooter.side||!shooter.hp){msg=describe(h);return ui()}
+   if(!shooter||shooter.side||!shooter.hp){msg='先点一辆我方车作为射手。';return ui()}
     const cand=[...sel].filter(x=>x.hp&&!x.side),shooters=cand.filter(x=>shot(x,u));
     if(!shooters.length){
-     if(!shooter||shooter.side||!shooter.hp){msg=describe(h);return ui()}
+     if(!shooter||shooter.side||!shooter.hp){msg='先点一辆我方车作为射手。';return ui()}
      if(firePlan.get(shooter)===u){firePlan.delete(shooter);pending=null;msg=`已取消 <b>${shooter.name}</b> 的射击分配（本回合不开火）。`;clearCaches();return ui()}
-     const alt=alive(0).find(a=>shot(a,u));if(alt){shooter=alt;sel=new Set([alt]);clearCaches();pending=h;msg=describe(h)+'<br><b>已换射手，再点一次分配目标</b>'}else msg=describe(h);return ui()}
+     const alt=alive(0).find(a=>shot(a,u));if(alt){shooter=alt;sel=new Set([alt]);clearCaches();pending=h;msg='<b>已换射手，再点一次分配目标</b>'}else msg=`我方没有车能打到 <b>${u.name}</b>。`;return ui()}
     if(shooters.every(x=>firePlan.get(x)===u)){shooters.forEach(x=>firePlan.delete(x));pending=null;msg=`已取消 <b>${shooters.length} 辆车</b> 对 <b>${u.name}</b> 的射击分配（本回合不开火）。`;clearCaches();return ui()}
     shooters.forEach(x=>firePlan.set(x,u));pending=h;
     msg=shooters.length>1?`<b>${shooters.length} 辆车</b> → <b>${u.name}</b> 已分配射击${cand.length>shooters.length?`（${cand.length-shooters.length} 辆选中车辆无法射击该目标）`:''}。点“开始开火”执行。`:`<b>${shooters[0].name}</b> → <b>${u.name}</b> 已分配射击。点其他我方车继续分配，全部定好后点“开始开火”。`;
     clearCaches();return ui();
   }
-  msg=describe(h);return ui();
+  return ui();
  }
- if(!alive(0).length){msg=describe(h);return ui()}
- if(u&&u.side&&visible(u)&&mode!=='turn'&&!sel.size){msg=describe(h);return ui()}
+ if(!alive(0).length)return ui();
+ if(u&&u.side&&visible(u)&&mode!=='turn'&&!sel.size){return ui()}
  const list=[...sel].filter(x=>x.hp);if(!list.length){msg='先选车。';return ui()}
  if(mode==='turn'){const res=orderTurn(list,h);msg=(res.ok?`${res.ok} 辆车将原地转向。`:shiftReason(list[0].prevMode,'turn'))+blockWarningHTML()}
  else if(mode==='stop'){msg=list.length>1?'当前是“停止”。先选“阵型”或“集中”再点目标。':'当前是“停止”。先选速度再下路线。'}

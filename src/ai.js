@@ -51,17 +51,25 @@ function bestEnemyTarget(u){
  },null);
 }
 
+/* 防守关进攻车连续 2 回合没有靠近总部、又没有可射击目标时视为停滞(躲在掩体里不敢走, 或反复撞车) */
+function assaultStalled(u,f){
+ if(u.stallBest===undefined||f[u.at]<u.stallBest-2){u.stallBest=f[u.at];u.stall=0}
+ else if(targetsOf(u).length)u.stall=0;
+ else u.stall++;
+ return u.stall>=2;
+}
 function aiPlan(u,taken,preset=null){
  const foes=alive(1-u.side).filter(t=>teamSees(u.side,t.at));u.order=null;u.goals=[];u.squad=null;u.gather=null;u.planned=false;
  const nearest=foes.length?foes.reduce((a,b)=>dist(u.at,a.at)<dist(u.at,b.at)?a:b):null;
  const assault=isDefenseAssault(u);
  const goal=preset?.goal??(assault?hqIdx:nearest?nearest.at:known[u.side]??(u.side?zoneCenter():idx(Math.round(col(u.at)*.6+COLS*.2),Math.min(18,ROWS-1))));
  const f=field(goal);let best=null,bs=-1e9;
- const modes=preset?.hold?(canShift(u.prevMode,'stop')?['stop']:['slow']):['stop','slow','normal','fast','rev'];
+ const stalled=assault&&assaultStalled(u,f);
+ const modes=preset?.hold?(canShift(u.prevMode,'stop')?['stop']:['slow']):stalled?['slow','normal','fast']:['stop','slow','normal','fast','rev'];
  for(const md of modes){
   if(!canShift(u.prevMode,md))continue;
   if(md==='rev'&&!nearest)continue;
-  const p=md==='stop'?{ends:new Map([[u.at,{cost:0}]])}:reach(u,md,blockedFor(u,new Set(alive(u.side))));
+  const p=md==='stop'?{ends:new Map([[u.at,{cost:0}]])}:reach(u,md,blockedFor(u,new Set(alive(u.side).filter(o=>!(o.planned&&!o.order?.path))))) /* 已决定原地不动的友车要绕开 */;
   for(const [h,e] of p.ends){
    if(taken.has(h)||(md!=='stop'&&h===u.at))continue;
    const face=md==='stop'?u.face:e.key&7,was=u.mode;u.mode=md;
@@ -88,6 +96,7 @@ function aiPlan(u,taken,preset=null){
     const outside=Math.max(0,Math.hypot(col(h)-preset.order.cx,row(h)-preset.order.cy)-preset.order.radius);
     s-=outside*24;
    }
+   if(stalled)s=-f[h]*1.5+Math.random()*10; // 停滞: 不再权衡危险与掩体, 向总部推进(随机项用于打破反复互撞)
    s+=Math.random()*2;u.mode=was;
    if(s>bs){bs=s;best={md,h,e,p}}
   }
@@ -107,9 +116,87 @@ function aiPlan(u,taken,preset=null){
   u.order={mode:best.md,path,plan:[{turn:1,at:best.h,face:best.e.key&7,path,mode:best.md,via:[]}],targets:[best.h]};
  }
 }
+/* 撤退: 不接敌, 只朝最近的地图边缘跑 */
+const isEdge=i=>col(i)===0||row(i)===0||col(i)===COLS-1||row(i)===ROWS-1;
+function retreatPlan(u,f,taken){
+ u.order=null;u.goals=[];u.squad=null;u.gather=null;u.planned=false;
+ const blocked=blockedFor(u,new Set(alive(u.side).filter(o=>!(o.planned&&!o.order?.path))));
+ if(hqIdx>=0&&u.at!==hqIdx)blocked.add(hqIdx);
+ if(u.fleeBest===undefined||f[u.at]<u.fleeBest){u.fleeBest=f[u.at];u.fleeStall=0}else u.fleeStall++;
+ const noise=u.prevMode==='crash'||u.fleeStall>=2?12:.5; // 撞车或连续两回合没靠近边缘: 加大随机, 换条路走
+ let best=null,bs=-1e9;
+ for(const md of ['fast','normal','slow']){
+  if(!canShift(u.prevMode,md))continue;
+  const p=reach(u,md,blocked);
+  for(const[h,e]of p.ends){
+   if(h===u.at||taken.has(h))continue;
+   const s=-f[h]+Math.random()*noise;
+   if(s>bs){bs=s;best={md,h,e,p}}
+  }
+ }
+ u.planned=true;
+ if(!best){if(u.prevMode==='fast'){coast(u,taken);return}u.order={mode:'stop'};taken.add(u.at);return}
+ taken.add(best.h);
+ const path=pathOf(best.p,best.e);
+ u.order={mode:best.md,path,plan:[{turn:1,at:best.h,face:best.e.key&7,path,mode:best.md,via:[]}],targets:[best.h]};
+}
+/* ---- 进攻关的防守敌军: 进了掩体就守住只转车头, 在开阔地受威胁才转移去掩体, 任何时候都不出击 ---- */
+const isDefender=u=>!!(u.side&&CAMPAIGN&&Campaign.stage(CAMPAIGN.battle.stage).type==='attack');
+const inCover=h=>map[h]==='bunker'||map[h]==='hq'||TER[map[h]].cover<1;
+/* 威胁: 己方看得见的敌车, 加上 3 回合内向自己或身边友车开过火的车(挨打就知道来向, 不受车头视角限制) */
+function threatsTo(u){
+ const list=alive(0).filter(t=>teamSees(1,t.at));
+ const a=u.alert;
+ if(a&&turn-a.turn<=3&&a.by.hp>0&&!list.includes(a.by))list.push(a.by);
+ return list;
+}
+function defendPlan(u,foes,taken){
+ u.order=null;u.goals=[];u.squad=null;u.gather=null;u.planned=false;
+ const near=foes.length?foes.reduce((a,b)=>dist(u.at,a.at)<dist(u.at,b.at)?a:b):null;
+ const hold=()=>{
+  const off=near&&offAngle(u.at,near.at,u.face)>(TANKS[u.type].fixed?20:45);
+  if(u.prevMode==='fast'&&!canShift(u.prevMode,'stop')){coast(u,taken);return}
+  u.order=off&&canShift(u.prevMode,'turn')?{mode:'turn',face:headTo(u.at,near.at)}:{mode:'stop'};
+  u.planned=true;taken.add(u.at);
+ };
+ if(!near||inCover(u.at))return hold();
+ /* 8 格内最合适的空掩体: 走过去要近, 尽量不靠近来敌 */
+ const here=field(u.at);let goal=null,bs=1e9;
+ for(let h=0;h<CELLS;h++){
+  if(!inCover(h)||TER[map[h]].c>=99||dist(u.at,h)>8||taken.has(h)||unitAt(h))continue;
+  if(dist(h,near.at)<dist(u.at,near.at)-2)continue; // 不往来敌方向冲
+  const s=here[h]+Math.max(0,dist(u.at,near.at)-dist(h,near.at))*3;
+  if(s<bs){bs=s;goal=h}
+ }
+ if(goal===null)return hold();
+ const f=field(goal),blocked=blockedFor(u,new Set(alive(u.side).filter(o=>!(o.planned&&!o.order?.path))));
+ let best=null,bv=f[u.at];
+ for(const md of ['slow','normal']){
+  if(!canShift(u.prevMode,md))continue;
+  const p=reach(u,md,blocked);
+  for(const[h,e]of p.ends){if(h===u.at||taken.has(h))continue;if(f[h]<bv){bv=f[h];best={md,h,e,p}}}
+ }
+ if(!best)return hold();
+ taken.add(best.h);u.planned=true;
+ const path=pathOf(best.p,best.e);
+ u.order={mode:best.md,path,plan:[{turn:1,at:best.h,face:best.e.key&7,path,mode:best.md,via:[]}],targets:[best.h]};
+}
 function aiSide(list){
  const taken=new Set();
+ if(retreating&&list.some(u=>u.side)){
+  const edges=[];for(let i=0;i<CELLS;i++)if(isEdge(i)&&TER[map[i]].c<99)edges.push(i);
+  const f=field(edges);
+  for(const u of [...list].sort((a,b)=>f[a.at]-f[b.at]))retreatPlan(u,f,taken); // 靠边的先走, 给后车让路
+  return;
+ }
  list.forEach((u,i)=>{
+  if(isDefender(u)){
+   const th=threatsTo(u);
+   // 只有还没发现敌人、又不在掩体里时, 才按预设路线进入阵位
+   const p=!th.length&&!inCover(u.at)&&u.presetEnabled?presetCommand(u,false):null;
+   if(p)aiPlan(u,taken,p);else defendPlan(u,th,taken);
+   return;
+  }
   const foes=alive(1-u.side).filter(t=>teamSees(u.side,t.at));
   if(u.side&&u.presetEnabled){
    // 接敌时仍以预设路线作为行动意图，但不再强制停留；射击收益和威胁评分可让坦克临机偏离。

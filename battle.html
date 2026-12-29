@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>/* 独立打开基础样式 */ body{margin:0} [hidden]{display:none!important}</style>
-<link rel="stylesheet" href="styles/main.css?v=22">
+<link rel="stylesheet" href="styles/main.css?v=23">
 <link rel="stylesheet" href="styles/avatar.css?v=17">
 <link rel="stylesheet" href="styles/tankcard.css?v=17">
 <title>钢铁骑士</title>
@@ -18,7 +18,10 @@
 <body>
 <div class="wrap">
 <header><h1 id="title">钢铁骑士</h1><span id="status"></span>
-<div id="infobox"><div id="info" role="status" aria-live="polite"></div></div>
+<div id="infobox"><div id="info" role="status" aria-live="polite" title="点击查看战斗记录"></div></div>
+<button id="logbtn" aria-expanded="false">记录</button>
+<div id="logbox" hidden></div>
+<div id="terrain"></div>
 <button id="menu" aria-expanded="false">菜单</button>
 <div id="more" hidden>
 <div class="row" id="campaign" hidden><button id="newgame">开始战役</button><button id="cont" hidden>继续战役</button></div>
@@ -70,7 +73,7 @@
 <input id="mapfile" type="file" accept=".json" multiple hidden>
 </div>
 <script src="src/crew-data.js?v=2"></script>
-<script src="src/globals.js?v=20"></script>
+<script src="src/globals.js?v=22"></script>
 <script src="src/sfx.js?v=1"></script>
 <script src="src/audio.js?v=18"></script>
 <script src="src/tanksvg.js?v=17"></script>
@@ -79,21 +82,21 @@
 <script src="src/data.js?v=17"></script>
 <script src="src/grid.js?v=18"></script>
 <script src="src/links.js?v=17"></script>
-<script src="src/mapstart.js?v=22"></script>
-<script src="src/movement.js?v=17"></script>
+<script src="src/mapstart.js?v=24"></script>
+<script src="src/movement.js?v=18"></script>
 <script src="src/combat.js?v=22"></script>
 <script src="src/dialogue.js?v=17"></script>
-<script src="src/ai.js?v=22"></script>
-<script src="src/turn.js?v=22"></script>
-<script src="src/ui.js?v=19"></script>
-<script src="src/hud.js?v=3"></script>
-<script src="src/render.js?v=19"></script>
-<script src="src/input.js?v=19"></script>
+<script src="src/ai.js?v=27"></script>
+<script src="src/turn.js?v=26"></script>
+<script src="src/ui.js?v=21"></script>
+<script src="src/hud.js?v=4"></script>
+<script src="src/render.js?v=21"></script>
+<script src="src/input.js?v=20"></script>
 <script src="src/editor.js?v=18"></script>
 <script src="src/campaign-data.js?v=17"></script>
 <script src="src/maps.js?v=17"></script>
 <script src="src/campaign.js?v=18"></script>
-<script src="src/campaign-battle.js?v=22"></script>
+<script src="src/campaign-battle.js?v=23"></script>
 <script src="src/boot.js?v=18"></script>
 </body>
 </html>
