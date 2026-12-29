@@ -47,7 +47,11 @@ const miniGo=e=>{const r=mini.getBoundingClientRect();cam.x=(e.clientX-r.left)/r
 mini.addEventListener('pointerdown',e=>{mini.setPointerCapture(e.pointerId);miniGo(e)});mini.addEventListener('pointermove',e=>{if(e.buttons)miniGo(e)});
 
 function deselect(){sel.clear();shooter=null;pending=null;wpMode=false;setWpBtn();clearCaches();msg='已取消选择。';ui()}
-$('go').onclick=go;$('auto').onclick=act;
+$('go').onclick=go;
+$('opts').onclick=()=>{$('optanim').checked=shotAnim;$('optbox').hidden=false};
+$('optanim').onchange=e=>{shotAnim=e.target.checked;try{localStorage.setItem('tank-opt-shotanim',shotAnim?'1':'0')}catch(_){}};
+$('optclose').onclick=()=>{$('optbox').hidden=true};
+$('optbox').onmousedown=e=>{if(e.target===$('optbox'))$('optbox').hidden=true};$('auto').onclick=act;
 $('all').onclick=()=>{if(busy||over||phase==='fire'||phase==='deploy')return;sel=new Set(alive(0));if(phase==='plan')ensureValidMode();clearCaches();msg='全队已选中。';ui()};
 $('box').onclick=()=>{boxMode=!boxMode;$('box').classList.toggle('on',boxMode);$('box').setAttribute('aria-pressed',boxMode)};
 $('wp').onclick=()=>{if(busy||over||phase!=='plan')return;wpMode=!wpMode;setWpBtn();msg=wpMode?'途经点模式：点击空地追加中间点。':'已关闭途经点模式。';ui()};
@@ -68,6 +72,7 @@ $('ejsonout').onclick=()=>{
  msg=`已导出“${ed.name}.json”（含敌军坦克类型字段 t 与布阵区）。`;edUI();
 };
 addEventListener('keydown',e=>{
+ if(!$('optbox').hidden){if(e.key==='Escape')$('optbox').hidden=true;return}
  if(['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName))return;if(phase==='edit'){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();edUndo()}return}
  if(e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase(),m=MODE_ORDER[+k-1];
  if(m)setMode(m);else if(k==='7'||k==='8')setGroupStyle(k==='7'?'form':'gather');else if(k==='r'&&phase==='deploy')rotateSelectedDeploy();

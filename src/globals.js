@@ -18,3 +18,6 @@ let fileTarget='game',reachCache={key:'',cells:[]},rangeCache={key:'',vis:[],fir
 let blockWarnings=[],blockedUnits=new Map();
 let firePlan=new Map(),fireRunning=false; // 开火规划: shooter->target 映射; fireRunning=统一执行中
 let fireGray=new Set(); // 开火阶段无可射目标的坦克集合(每帧在 frame() 中刷新, tank() 据此染灰)
+/* 选项: 我方射击特写动画开关(保存在本浏览器) */
+let shotAnim=true;try{shotAnim=localStorage.getItem('tank-opt-shotanim')!=='0'}catch(e){}
+const shotAnimOn=()=>shotAnim;

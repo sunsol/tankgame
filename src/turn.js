@@ -139,23 +139,28 @@ async function fire(a,t){
   a.turretAng=tAng;a.drawTurret=null;
  }
  if(!rotated){await wait(2000);if(my!==gen)return} // 炮塔无需转动(已对准/固定炮)时先等2秒再开火出动画窗, 拉开开火间隔(2秒为待测试值)
- playSfx(TANKS[a.type].sfx); // 三种炮声按车型 sfx: 0轻炮/1中炮/2重炮
  const hit=Math.random()*100<s.hit;
  let ppt=null,proll=0,resKind='miss',resLine=pickSay(SAY.miss); // 出膛前预掷结果/部位/穿深/台词(供我方开火特写弹窗同步参数, 与下文结算共用同一次随机数)
  if(hit){let r=Math.random();ppt=s.parts[s.parts.length-1];for(const p of s.parts){if(r<=p.prob){ppt=p;break}r-=p.prob}
   if(ppt.bunker){resKind='bounce';resLine=pickSay(SAY.bunker)}
   else{proll=s.nomPen*(.7+Math.random()*.6);if(proll<ppt.def){resKind='bounce';resLine=pickSay(SAY.nopen)}else{resKind='kill';resLine=pickSay(SAY.kill)}}}
- const TT=TANKS[a.type],sAng2=TT.fixed?a.face*Math.PI/4:(a.turretAng??a.face*Math.PI/4),bLen2=TT.sfx>=2?.62:TT.sfx>=1?.5:.42;
+ const TT=TANKS[a.type];
+ const popup=!a.side&&shotAnimOn();
+ if(popup){ // 特写窗先播完, 战场上的炮口焰/弹道/爆炸/台词随后才出现
+  const TTt=TANKS[t.type],fvx=Math.cos(t.face*Math.PI/4),fvy=Math.sin(t.face*Math.PI/4),tvx=from[0]-to[0],tvy=from[1]-to[1]; // 我方开火: 炮弹出膛后在页面中央弹出 tank_shot 特写窗
+  const rel=Math.atan2(fvx*tvy-fvy*tvx,fvx*tvx+fvy*tvy)*180/Math.PI,domF=Math.abs(rel)<=45?0:Math.abs(rel)>=135?4:(rel>0?2:6);
+  const posI=domF+((hit&&ppt&&(ppt.label.includes('炮塔')||ppt.bunker))?0:1);
+  await showShotPop({angle:Math.round(((rel%360)+360)%360),size:Math.max(45,Math.min(100,Math.round(108-s.d*5.5))),result:resKind,pos:posI,gun:TT.sfx,text:resLine,name:t.name,ts:[TTt.tTS[0],TTt.hTS[0],TTt.tTS[1],TTt.hTS[1],TTt.tTS[2],TTt.hTS[2],TTt.tTS[1],TTt.hTS[1]],def:[TTt.tDef[0],TTt.hDef[0],TTt.tDef[1],TTt.hDef[1],TTt.tDef[2],TTt.hDef[2],TTt.tDef[1],TTt.hDef[1]]});
+  if(my!==gen)return;
+  await wait(200);if(my!==gen)return;
+ }else playSfx(TANKS[a.type].sfx); // 有特写窗时炮声由特写窗播放
+ const sAng2=TT.fixed?a.face*Math.PI/4:(a.turretAng??a.face*Math.PI/4),bLen2=TT.sfx>=2?.62:TT.sfx>=1?.5:.42;
  const muzzle=[from[0]+Math.cos(sAng2)*(bLen2+.05),from[1]+Math.sin(sAng2)*(bLen2+.05)],missPt=[to[0]+.6,to[1]-.4];
  const now0=performance.now();a.recoilT0=now0;a.recoilPow=TT.sfx>=2?1:TT.sfx>=1?.7:.45; // 后坐开始(至靶向转塔角与炮管长与 render.js tank() 同式)
  fx.push({k:'mz',a:muzzle,ang:sAng2,t0:now0,d:150,r:.3+TT.sfx*.13});
  spawnBurst({xy:muzzle,kinds:TT.sfx>=2?[['smoke',7],['dust',6]]:[['smoke',5]],dir:sAng2});
  const trDur=Math.round(Math.min(340,150+Math.hypot(to[0]-from[0],to[1]-from[1])*22));
  fx.push({k:'tr',a:muzzle,b:hit?to:missPt,t0:now0,d:trDur});
- let popWait=null;if(!a.side){const TTt=TANKS[t.type],fvx=Math.cos(t.face*Math.PI/4),fvy=Math.sin(t.face*Math.PI/4),tvx=from[0]-to[0],tvy=from[1]-to[1]; // 我方开火: 炮弹出膛后在页面中央弹出 tank_shot 特写窗
-  const rel=Math.atan2(fvx*tvy-fvy*tvx,fvx*tvx+fvy*tvy)*180/Math.PI,domF=Math.abs(rel)<=45?0:Math.abs(rel)>=135?4:(rel>0?2:6);
-  const posI=domF+((hit&&ppt&&(ppt.label.includes('炮塔')||ppt.bunker))?0:1);
-  popWait=showShotPop({angle:Math.round(((rel%360)+360)%360),size:Math.max(45,Math.min(100,Math.round(108-s.d*5.5))),result:resKind,pos:posI,gun:TT.sfx,text:resLine,name:t.name,ts:[TTt.tTS[0],TTt.hTS[0],TTt.tTS[1],TTt.hTS[1],TTt.tTS[2],TTt.hTS[2],TTt.tTS[1],TTt.hTS[1]],def:[TTt.tDef[0],TTt.hDef[0],TTt.tDef[1],TTt.hDef[1],TTt.tDef[2],TTt.hDef[2],TTt.tDef[1],TTt.hDef[1]]});}
  await wait(reduce?200:trDur);
  if(my!==gen)return;
  let v='未命中',c='#eee',detail='未命中';
@@ -205,7 +210,6 @@ async function fire(a,t){
   over='lose';msg=`全队被击毁（车长负伤 ${wnd}，阵亡 ${kia}）。`+(CAMPAIGN?'':'点“重新开始”。');
  }
  $('info').innerHTML=msg;if(over){busy=false;ui()}else await wait(620);
- if(popWait){let popDone=false;popWait.then(()=>{popDone=true});while(my===gen&&!popDone)await wait(50);if(my!==gen){closeShotPop();return}} // 我方特写窗关闭前不推进下一发(节奏由点击控制); 换图/重开则放弃等待
  if(over)return;
 }
 function endFire(){

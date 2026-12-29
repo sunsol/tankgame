@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>/* 独立打开基础样式 */ body{margin:0} [hidden]{display:none!important}</style>
-<link rel="stylesheet" href="styles/main.css?v=20">
+<link rel="stylesheet" href="styles/main.css?v=21">
 <link rel="stylesheet" href="styles/avatar.css?v=17">
 <link rel="stylesheet" href="styles/tankcard.css?v=17">
 <title>钢铁骑士</title>
@@ -35,11 +35,12 @@
 </div>
 </header>
 <div id="board"><canvas id="cv" aria-label="战场地图"></canvas><div id="foecard" hidden></div></div>
-<div id="shotpop" hidden><iframe id="shotpopFrame" scrolling="no" title="我方开火特写"></iframe></div>
+<div id="shotpop" hidden><iframe id="shotpopFrame" scrolling="no" title="我方开火特写" allow="autoplay"></iframe></div>
+<div id="optbox" hidden><div role="dialog" aria-label="选项"><h2>选项</h2><label><input type="checkbox" id="optanim"> 射击特写动画</label><button id="optclose">确定</button></div></div>
 <aside>
 <div id="bar">
 <div id="modes"></div>
-<div id="tools"><button id="all">全选 (A)</button><button id="zin">放大</button><button id="zout">缩小</button><button id="retreat" hidden>撤退</button>
+<div id="tools"><button id="all">全选 (A)</button><button id="zin">放大</button><button id="zout">缩小</button><button id="opts">选项</button><button id="retreat" hidden>撤退</button>
 <button id="box" aria-pressed="false" hidden>框选</button><button id="wp" aria-pressed="false" hidden>途经</button><button id="auto" hidden>参谋代劳</button><button id="home" hidden>回到我方</button></div>
 </div>
 <div id="game" hidden></div>
@@ -68,7 +69,7 @@
 <input id="mapfile" type="file" accept=".json" multiple hidden>
 </div>
 <script src="src/crew-data.js?v=2"></script>
-<script src="src/globals.js?v=18"></script>
+<script src="src/globals.js?v=19"></script>
 <script src="src/audio.js?v=17"></script>
 <script src="src/tanksvg.js?v=17"></script>
 <script src="src/tankcard.js?v=17"></script>
@@ -81,11 +82,11 @@
 <script src="src/combat.js?v=17"></script>
 <script src="src/dialogue.js?v=17"></script>
 <script src="src/ai.js?v=17"></script>
-<script src="src/turn.js?v=18"></script>
+<script src="src/turn.js?v=19"></script>
 <script src="src/ui.js?v=18"></script>
 <script src="src/hud.js?v=2"></script>
-<script src="src/render.js?v=18"></script>
-<script src="src/input.js?v=18"></script>
+<script src="src/render.js?v=19"></script>
+<script src="src/input.js?v=19"></script>
 <script src="src/editor.js?v=18"></script>
 <script src="src/campaign-data.js?v=17"></script>
 <script src="src/maps.js?v=17"></script>

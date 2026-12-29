@@ -183,31 +183,38 @@ function spawnBurst(o){
  }
  fx.push({k:'burst',xy:o.xy,t0:performance.now(),d:Math.round(maxP*1000)+120,parts});
 }
-/* 我方开火特写弹窗: 载入 tank_shot.html 并以本次射击参数开火; 动画播完自动关闭(点击可提前关), 关闭后通知 fire() 继续下一发 */
-let shotPopResolve=null,shotPopTimer=null;
+/* 我方开火特写弹窗: 参数经网址 # 传给 tank_shot.html(双击打开网页时父子页面不能直接互访), 消息回传高度/点击关闭。
+   弹窗打开期间战场画面整体暂停; 播完或点击关闭后 fire() 才在战场上结算。 */
+let shotPopResolve=null,shotPopTimer=null,shotPopT0=0,shotPopN=0;
 function closeShotPop(){
  const pop=$('shotpop'),fr=$('shotpopFrame');
  if(pop)pop.hidden=true;
- clearTimeout(shotPopTimer);shotPopTimer=null;if(fr){fr.onload=null;try{fr.src='about:blank'}catch(e){}}
- const r=shotPopResolve;shotPopResolve=null;if(r)r();
+ clearTimeout(shotPopTimer);shotPopTimer=null;if(fr)fr.src='about:blank';
+ const r=shotPopResolve;shotPopResolve=null;
+ if(!r)return;
+ // 把暂停掉的时长补给还没播完的战场特效
+ const dt=performance.now()-shotPopT0;
+ for(const e of fx)e.t0+=dt;
+ for(const u of units){if(u.hitT0)u.hitT0+=dt;if(u.recoilT0)u.recoilT0+=dt}
+ if(shakeT0)shakeT0+=dt;if(flashT0)flashT0+=dt;
+ r();
 }
 function showShotPop(o){
  const pop=$('shotpop'),fr=$('shotpopFrame');if(!pop||!fr)return Promise.resolve();
  if(shotPopResolve)closeShotPop();
  const pr=new Promise(res=>{shotPopResolve=res});
- pop.hidden=false;
- fr.onload=()=>{
-  try{const cw=fr.contentWindow,T=cw.TankShot;if(T){if(T.unlock)T.unlock();T.fire(o)}
-   cw.document.addEventListener('mousedown',()=>closeShotPop(),{once:true}); // 点击弹窗画面内任意处关闭
-   const pn=cw.document.querySelector('.panel');if(pn)pn.style.display='none'; // 隐藏演示控制面板, 防其上边框漏进弹窗底部留白
-   const fitPop=()=>{try{const cv2=cw.document.getElementById('cv');if(cv2){const r=cv2.getBoundingClientRect();if(r.height>160)fr.style.height=(r.bottom+24)+'px'}}catch(e){}};
-   cw.requestAnimationFrame(()=>cw.requestAnimationFrame(fitPop)); // 按画布实际底边贴合弹窗高度, 避免底边裁切(画布上方留白使预设比例不够高)
-  }catch(e){} // file:// 直开时跨源不可调, 弹窗仍会播其默认演示
-   clearTimeout(shotPopTimer);shotPopTimer=setTimeout(()=>closeShotPop(),6400); // 自动关闭: 参考页动画时间线6.2s播完后关窗(点击可提前关)
- };
- fr.src='tank_shot.html?v=2';
+ shotPopT0=performance.now();pop.hidden=false;$('foecard').hidden=true;
+ fr.style.height='';
+ fr.src=`tank_shot.html?v=3&n=${++shotPopN}#${encodeURIComponent(JSON.stringify(o))}`;
+ shotPopTimer=setTimeout(closeShotPop,6600); // 自动关闭: 动画时间线 6.2s
  return pr;
 }
+addEventListener('message',e=>{
+ const fr=$('shotpopFrame'),m=e.data;
+ if(!shotPopResolve||e.source!==fr.contentWindow||!m)return;
+ if(m.tankShot==='close')closeShotPop();
+ else if(m.tankShot==='size'&&m.h>160)fr.style.height=m.h+'px';
+});
 $('shotpop')?.addEventListener('mousedown',()=>closeShotPop()); // 点击遮罩空白处关闭
 function tank(u){
  const[x,y]=u.draw||POS[u.at],foe=u.side,T=TANKS[u.type];g.save();g.translate(x,y);
@@ -257,6 +264,7 @@ function drawDeployGhost(h){
  g.restore();
 }
 function frame(){
+ if(shotPopResolve){requestAnimationFrame(frame);return} // 特写窗打开时战场画面暂停
  try{
   if(!map||!POS.length)return;
   const d=Math.min(2,devicePixelRatio||1);g.setTransform(d,0,0,d,0,0);g.fillStyle='#1c1d16';g.fillRect(0,0,W,H);
