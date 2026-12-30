@@ -126,9 +126,9 @@ function campaignFinish(){
 }
 Campaign.advanceToReport=()=>{location.href=Campaign.url('battle-end')};
 
-function retreat(){
+async function retreat(){
  if(!CAMPAIGN||over||busy||phase==='deploy')return;
- if(!confirm('确定撤退？进攻撤退按失败结算。'))return;
+ if(!await Campaign.confirm('确定撤退？进攻撤退按失败结算。'))return;
  over='retreat';msg='全军撤退，本场进攻失败。';logEvent(msg);ui();
 }
 
@@ -164,6 +164,6 @@ if(CAMPAIGN===null){ // 自由对战页: 提供战役入口
  $('campaign').hidden=false;
  $('cont').hidden=!s||!!s.over;
  $('cont').onclick=()=>{location.href=Campaign.url(Campaign.load().page)};
- $('newgame').onclick=()=>{if(Campaign.load()&&!Campaign.load().over&&!confirm('放弃当前战役进度，重新开始？'))return;Campaign.newGame();location.href=Campaign.url('cutscene')};
+ $('newgame').onclick=async()=>{if(Campaign.load()&&!Campaign.load().over&&!await Campaign.confirm('放弃当前战役进度，重新开始？'))return;Campaign.newGame();location.href=Campaign.url('cutscene')};
 }
 $('retreat').onclick=retreat;

@@ -65,7 +65,7 @@ function openDef(d){
  ed.name=d.name;ed.place=d.place||'';ed.hist=[];clearCaches();syncUnits();syncFields();cam.z=Math.max(Math.min(W/WW,H/WH),Math.min(20,cam.z));clamp();
 }
 function blank(w,h){return{name:'我的地图',w,h,cells:'p'.repeat(w*h),links:[],enemies:[],zone:[],me:['4号D型','4号D型','3号G型','3号突击炮E型']}}
-function syncFields(){$('mname').value=ed.name;$('mw').value=COLS;$('mh').value=ROWS;renderMeList()}
+function syncFields(){$('mname').textContent=ed.name;$('mw').value=COLS;$('mh').value=ROWS;renderMeList()}
 function syncUnits(){const c={};units=ed.enemies.map(e=>{const key=resolveEnemyTank(e.t);c[key]=(c[key]||0)+1;return mkUnit(key,1,e.at,e.face,c[key])})}
 function enterEdit(name){
  gen++;const from=name!==null?loadMaps()[name]:null;
@@ -129,7 +129,7 @@ function save(){
  readFields();const all=loadMaps();all[ed.name]=dump();const ok=storeMaps(JSON.parse(JSON.stringify(all)));fillMissions();
  msg=ok?`已保存“${ed.name}”到本地。`:'浏览器禁用了本地存储，请点“导出 JSON”备份。';edUI();
 }
-function readFields(){ed.name=$('mname').value.replace(/[<>&"']/g,'').trim()||'我的地图'}
+function readFields(){ed.name=$('mname').textContent.replace(/[<>&"']/g,'').trim()||'我的地图'}
 function playEdit(){
  readFields();const need=ed.me.length,room=[...zone].filter(c=>TER[map[c]].c<99&&!ed.enemies.some(e=>e.at===c)).length;
  const bad=!ed.enemies.length?'还没有放敌军。':!need?'我方编成是空的。':room<need?`布阵区只有 ${room} 个可用格子，放不下 ${need} 辆车。`:'';
@@ -171,11 +171,11 @@ $('edel').onclick=()=>{readFields();const all=loadMaps();if(!all[ed.name]){msg='
  if(delArm!==ed.name){delArm=ed.name;msg=`再点一次“删除”就删掉“${ed.name}”。`;return edUI()}
  delete all[ed.name];storeMaps(all);delArm=null;fillMissions();msg='已删除存档。';edUI()};
 $('eexit').onclick=()=>start(0);
-$('eexport').onclick=()=>{readFields();const t=JSON.stringify(dump());$('io').value=t;const sel2=()=>{$('io').select();msg='代码在文本框里，请手动复制。';edUI()};
+$('eexport').onclick=()=>{readFields();const t=JSON.stringify(dump());$('io').textContent=t;const sel2=()=>{msg='无法使用剪贴板，请检查浏览器权限。';edUI()};
  try{navigator.clipboard.writeText(t).then(()=>{msg='已复制。';edUI()},sel2)}catch(e){sel2()}};
 $('eimport').onclick=()=>{
  try{
-  const parsed=JSON.parse($('io').value),arr=Array.isArray(parsed)?parsed:[parsed];
+  const parsed=JSON.parse($('io').textContent),arr=Array.isArray(parsed)?parsed:[parsed];
   if(arr.length>1){const all=loadMaps();let n=0;for(const x of arr){const d=checkDef(x);if(d){all[d.name]=d;n++}}storeMaps(all);fillMissions();msg=`已批量导入 ${n} 张地图。`;return edUI()}
   const d=checkDef(arr[0]);if(!d)throw 0;openDef(d);msg=`已导入“${d.name}”。`;edUI();
  }catch(e){msg='代码不完整或格式不对。';edUI()}

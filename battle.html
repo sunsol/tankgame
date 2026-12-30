@@ -56,7 +56,7 @@
 <div id="palette"></div>
 <div id="foeopt" class="row"><select id="etype" aria-label="敌军车型"></select><button id="eface"></button></div>
 <fieldset><legend>地图</legend>
-<label>名称 <input id="mname" maxlength="20"></label>
+<label>名称 <div id="mname" class="textbox"></div></label>
 <div class="row"><label>宽 <input id="mw" type="number" min="10" max="64" inputmode="numeric"></label><label>高 <input id="mh" type="number" min="10" max="64" inputmode="numeric"></label><button id="msize">改尺寸</button></div></fieldset>
 <fieldset><legend>我方编成（点标签删除）</legend>
 <div class="row"><select id="mepick" aria-label="添加我方车型"></select><button id="meadd">添加</button><button id="meclr">清空</button></div>
@@ -64,14 +64,14 @@
 </fieldset>
 <div class="row"><button id="esave">保存</button><button id="eplay">保存并试玩</button></div>
 <div class="row"><select id="elist" aria-label="已存地图"></select><button id="edel">删除</button></div>
-<div class="row"><button id="ejsonin">导入 JSON</button><button id="ejsonout">导出 JSON</button><button id="eexit">退出</button></div>
-<details><summary>粘贴 / 复制 JSON 代码</summary><textarea id="io" rows="4" placeholder="粘贴单张或地图集 JSON 代码" aria-label="地图代码"></textarea><div class="row"><button id="eexport">复制代码</button><button id="eimport">导入</button></div></details>
+<div class="row"><div id="ejsonin" class="btn">导入 JSON</div><div id="ejsonout" class="btn">导出 JSON</div><button id="eexit">退出</button></div>
+<details><summary>粘贴 / 复制 JSON 代码</summary><div id="io" class="textbox" aria-label="地图代码"></div><div class="row"><div id="eexport" class="btn">复制代码</div><div id="eimport" class="btn">导入</div></div></details>
 </div>
 <div id="cards"></div>
 <canvas id="mini" aria-label="小地图"></canvas>
 <button id="go">执行移动</button>
 </aside>
-<input id="mapfile" type="file" accept=".json" multiple hidden>
+<div id="mapfile" hidden></div>
 </div>
 <script src="src/crew-data.js?v=2"></script>
 <script src="src/globals.js?v=23"></script>

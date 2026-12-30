@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>欢迎访问</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: rgba(255, 255, 255, 0.04);
+    --line: rgba(255, 255, 255, 0.16);
+    --text: #e2e8f0;
+    --accent: #7dd3fc;
+    --accent-2: #a5b4fc;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    min-height: 100%;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    /* 纯本地系统无衬线字体，无任何外联字体 */
+    font-family: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    line-height: 1.9;
+    overflow-x: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18vh 20px 10vh; /* 控制内容位于页面中上方 */
+  }
+
+  /* 背景柔和漂浮光晕 */
+  body::before,
+  body::after {
+    content: "";
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(90px);
+    opacity: 0.28;
+    pointer-events: none;
+    z-index: -1;
+  }
+  body::before {
+    width: 360px;
+    height: 360px;
+    top: -80px;
+    left: -60px;
+    background: radial-gradient(circle, #38bdf8, transparent 70%);
+    animation: driftA 14s ease-in-out infinite alternate;
+  }
+  body::after {
+    width: 380px;
+    height: 380px;
+    bottom: -100px;
+    right: -60px;
+    background: radial-gradient(circle, #818cf8, transparent 70%);
+    animation: driftB 16s ease-in-out infinite alternate;
+  }
+
+  .wrap {
+    width: 100%;
+    max-width: 640px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 44px;
+  }
+
+  /* 中上方文字区：淡入清晰 + 轻柔流光 */
+  .hero-text {
+    margin: 0;
+    padding: 0 8px;
+    font-size: clamp(19px, 3.2vw, 24px);
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    background: linear-gradient(
+      110deg,
+      #f8fafc 0%,
+      #cbd5e1 35%,
+      #bae6fd 50%,
+      #cbd5e1 65%,
+      #f8fafc 100%
+    );
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation:
+      fadeInUp 0.9s cubic-bezier(0.22, 1, 0.36, 1) both,
+      shimmer 7s linear 0.6s infinite;
+    text-shadow: 0 0 28px rgba(125, 211, 252, 0.14);
+  }
+
+  /* 下方并排两个链接 */
+  .actions {
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    gap: 14px;
+    animation: fadeInUp 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+  }
+
+  .btn {
+    flex: 1;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 13px 16px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+    white-space: nowrap;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+  }
+
+  .btn svg {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    transition: transform 0.22s ease;
+  }
+
+  /* 主按钮：下载同目录文件 */
+  .btn-download {
+    color: #0b1220;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 8px 24px rgba(125, 211, 252, 0.22);
+  }
+  .btn-download::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(120deg, transparent 20%, rgba(255, 255, 255, 0.45) 50%, transparent 80%);
+    transform: translateX(-120%);
+    transition: transform 0.55s ease;
+  }
+  .btn-download:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px rgba(125, 211, 252, 0.34);
+  }
+  .btn-download:hover::after {
+    transform: translateX(120%);
+  }
+  .btn-download:hover svg {
+    transform: translateY(2px);
+  }
+
+  /* 次按钮：跳转同目录页面 */
+  .btn-link {
+    color: var(--text);
+    background: var(--card);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+  }
+  .btn-link:hover {
+    transform: translateY(-2px);
+    border-color: rgba(125, 211, 252, 0.55);
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.45);
+  }
+  .btn-link:hover svg {
+    transform: translateX(3px);
+  }
+
+  .btn:active {
+    transform: translateY(0);
+  }
+
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(16px); filter: blur(4px); }
+    to   { opacity: 1; transform: translateY(0);    filter: blur(0); }
+  }
+  @keyframes shimmer {
+    from { background-position: 100% 0; }
+    to   { background-position: -120% 0; }
+  }
+  @keyframes driftA {
+    from { transform: translate(0, 0); }
+    to   { transform: translate(40px, 30px); }
+  }
+  @keyframes driftB {
+    from { transform: translate(0, 0); }
+    to   { transform: translate(-40px, -28px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body::before, body::after, .hero-text, .actions { animation: none; }
+    .hero-text { color: var(--text); background: none; }
+    .btn, .btn::after, .btn svg { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <main class="wrap">
+
+    <p class="hero-text">因为使用免费AI额度制作，所以测试不足，如有问题请留言。如果想玩更多，请多多留言，需要的人多的话，会加入三代的内容，或者增加手机适配的功能。</p>
+
+    <div class="actions">
+
+
+      <a class="btn btn-link" href="./start.html">
+        <span>前往重制版游戏</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14"/>
+          <path d="m13 6 6 6-6 6"/>
+        </svg>
+      </a>
+    </div>
+  </main>
+</body>
+</html>

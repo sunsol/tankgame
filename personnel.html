@@ -145,10 +145,10 @@
   if(SAVE){
     document.getElementById('foot').hidden=false;
     document.getElementById('next').onclick=function(){ Campaign.advance('personnel'); };
-    document.getElementById('drop').onclick=function(){
+    document.getElementById('drop').onclick=async function(){
       if(!sel||sel.row!=='reserve') return;
       var p=RESERVE[sel.idx];
-      if(!confirm('确定让 '+p.name+' 除役？')) return;
+      if(!await Campaign.confirm('确定让 '+p.name+' 除役？')) return;
       p.status='discharged'; RESERVE.splice(sel.idx,1); sel=null; renderAll();
     };
   }

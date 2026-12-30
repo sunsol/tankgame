@@ -1,4 +1,4 @@
-/* 战役系统: 存档、队员、结算、页面流转。无 DOM 依赖, 各页面共用。依赖 src/campaign-data.js */
+/* 战役系统: 存档、队员、结算、页面流转与页面内确认弹窗(不依赖浏览器 confirm)。各页面共用。依赖 src/campaign-data.js */
 (() => {
   'use strict';
   const KEY = 'shahai2-campaign';
@@ -189,5 +189,42 @@
     return s;
   }
 
-  window.Campaign = { STAGES, MAX_DEPLOY, MAX_RESERVE, MAX_TOTAL, rankOf, load, save, stage, newGame, chooseStage, settle, advance, enter, url, germanList, allowed, tankOptions, person, deployed, reserve, available, fillRoster };
+  /* 页面内确认弹窗: 替代浏览器 confirm(), 返回 Promise<boolean> */
+  function confirm(message) {
+    if (!document.getElementById('cmp-confirm-style')) {
+      const style = document.createElement('style');
+      style.id = 'cmp-confirm-style';
+      style.textContent = '.cmp-confirm-mask{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}' +
+        '.cmp-confirm{background:#1d2420;color:#ece6cf;border:1px solid #e8b23a;border-radius:8px;padding:18px 22px;max-width:min(360px,86vw);box-shadow:0 12px 40px rgba(0,0,0,.6);font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}' +
+        '.cmp-confirm p{margin:0 0 14px}.cmp-confirm .btns{display:flex;justify-content:flex-end;gap:10px}' +
+        '.cmp-confirm button{padding:6px 16px;border:1px solid #4d503c;border-radius:4px;background:#323427;color:#ece6cf;cursor:pointer;font:inherit}' +
+        '.cmp-confirm button[data-ok="1"]{background:#e8b23a;color:#25261d;border-color:#e8b23a;font-weight:700}';
+      document.head.appendChild(style);
+    }
+    return new Promise(resolve => {
+      const mask = document.createElement('div');
+      mask.className = 'cmp-confirm-mask';
+      const box = document.createElement('div');
+      box.className = 'cmp-confirm';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      const msg = document.createElement('p');
+      msg.textContent = message;
+      const btns = document.createElement('div');
+      btns.className = 'btns';
+      const cancel = document.createElement('button');
+      cancel.type = 'button'; cancel.textContent = '取消'; cancel.dataset.ok = '0';
+      const ok = document.createElement('button');
+      ok.type = 'button'; ok.textContent = '确定'; ok.dataset.ok = '1';
+      btns.append(cancel, ok); box.append(msg, btns); mask.append(box);
+      document.body.appendChild(mask);
+      const done = v => { document.removeEventListener('keydown', onKey); mask.remove(); resolve(v); };
+      function onKey(e) { if (e.key === 'Escape') done(false); }
+      mask.addEventListener('click', e => done(e.target.dataset.ok === '1'));
+      document.addEventListener('keydown', onKey);
+      ok.focus();
+    });
+  }
+
+  window.Campaign = { STAGES, MAX_DEPLOY, MAX_RESERVE, MAX_TOTAL, rankOf, load, save, stage, newGame, chooseStage, settle, advance, enter, url, germanList, allowed, tankOptions, person, deployed, reserve, available, fillRoster, confirm };
 })();

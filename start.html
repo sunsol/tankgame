@@ -28,8 +28,8 @@
 <script>
 (function(){
   // 与 battle.html「开始战役」(#newgame) 相同: 有未完成存档先确认放弃, 然后新开局跳到 cutscene
-  function startNew() {
-    if (Campaign.load() && !Campaign.load().over && !confirm('放弃当前战役进度，重新开始？')) return;
+  async function startNew() {
+    if (Campaign.load() && !Campaign.load().over && !await Campaign.confirm('放弃当前战役进度，重新开始？')) return;
     Campaign.newGame();
     location.href = Campaign.url('cutscene');
   }

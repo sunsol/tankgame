@@ -12,7 +12,7 @@ canvas{display:block;width:100%;border:2px solid var(--line);background:#000}
 .row>label{display:flex;gap:8px;align-items:center;min-width:0}
 .slider{flex:1 1 240px}.slider input{flex:1;min-width:0}
 output{width:4.5em;color:var(--amber);text-align:right;font-variant-numeric:tabular-nums}
-input,select,button{font:inherit;color:var(--fg);background:#050814;border:1px solid var(--line);padding:5px 8px}
+input,select,button,.textbox{font:inherit;color:var(--fg);background:#050814;border:1px solid var(--line);padding:5px 8px}
 input[type=range]{padding:0;border:0;accent-color:var(--blue);background:none}
 button{cursor:pointer}button:hover{border-color:var(--blue)}
 :focus-visible{outline:2px solid var(--amber);outline-offset:1px}
@@ -38,7 +38,7 @@ td input{width:4.2em}
   <label><input type="checkbox" id="sound" checked>音效</label>
  </div>
  <div class="row">
-  <label style="flex:1 1 100%">台词<input id="text" style="flex:1;min-width:0" placeholder="留空则按结果、视角、大小自动挑一句"></label>
+  <label style="flex:1 1 100%">台词<div id="text" class="textbox" style="flex:1;min-width:0"></div></label>
  </div>
  <div class="row"><label>车型预设<select id="preset"></select></label></div>
  <div class="scroll"><table id="tb"></table></div>
@@ -55,7 +55,7 @@ POS.forEach((c,i)=>$('pos').add(new Option(i+' '+c,i)));
 $('tb').innerHTML='<tr><th></th>'+POS.map((c,i)=>`<th>${i} ${c}</th>`).join('')+'</tr>'+['ts','def'].map(k=>`<tr><th>${k.toUpperCase()}</th>`+POS.map((c,i)=>`<td><input type="number" min="0" id="${k}${i}" aria-label="${c}${k}"></td>`).join('')+'</tr>').join('');
 TANKS.forEach((t,i)=>$('preset').add(new Option(t[0],i)));
 function preset(i){const t=TANKS[i];P.name=t[0];const M=[0,3,1,4,2,5,1,4];P.ts=M.map(k=>t[1][k]);P.def=M.map(k=>t[2][k]);for(let j=0;j<8;j++){$('ts'+j).value=P.ts[j];$('def'+j).value=P.def[j]}}
-function read(){P.angle=+$('angle').value;P.size=+$('size').value;P.result=$('result').value;P.pos=+$('pos').value;P.gun=+$('gun').value;P.text=$('text').value;
+function read(){P.angle=+$('angle').value;P.size=+$('size').value;P.result=$('result').value;P.pos=+$('pos').value;P.gun=+$('gun').value;P.text=$('text').textContent||'';
  for(let j=0;j<8;j++){P.ts[j]=+$('ts'+j).value;P.def[j]=+$('def'+j).value}
  $('oa').textContent=P.angle+'°';$('os').textContent=P.size+'%';
  const a=P.angle*Math.PI/180,v=[Math.cos(a),Math.sin(a),-Math.cos(a),-Math.sin(a)][P.pos>>1]>.08;

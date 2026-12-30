@@ -36,13 +36,6 @@ cv.addEventListener('pointerup',e=>{
  if(e.button>0||phase==='edit')return;const h=cellAt(d.x2,d.y2);if(h!==null)tap(h,d.touch,e.shiftKey||e.ctrlKey||e.metaKey);
 });
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15,...xy(e))},{passive:false});
-addEventListener('dragover',e=>{if(e.dataTransfer?.types?.includes('Files')){e.preventDefault();document.body.classList.add('dragover')}});
-addEventListener('dragleave',e=>{if(e.target===document.documentElement||e.target===document.body)document.body.classList.remove('dragover')});
-addEventListener('drop',e=>{
- document.body.classList.remove('dragover');
- const fs=[...(e.dataTransfer?.files||[])].filter(f=>/\.json$/i.test(f.name));
- if(fs.length){e.preventDefault();loadMapFiles(fs,phase==='edit'?'edit':'game')}
-});
 const miniGo=e=>{const r=mini.getBoundingClientRect();cam.x=(e.clientX-r.left)/r.width*WW-W/cam.z/2;cam.y=(e.clientY-r.top)/r.height*WH-H/cam.z/2;clamp()};
 mini.addEventListener('pointerdown',e=>{mini.setPointerCapture(e.pointerId);miniGo(e)});mini.addEventListener('pointermove',e=>{if(e.buttons)miniGo(e)});
 
