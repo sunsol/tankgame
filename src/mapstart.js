@@ -90,7 +90,7 @@ function start(m,given){
 }
 /* ---------- 布阵: 逐个手动布放; 防守关先放 4 个阵地 ---------- */
 const canPlace=h=>zone.has(h)&&TER[map[h]].c<99&&!unitAt(h);
-const canBunker=h=>canPlace(h)&&!['road','bridge','house','bldg','bunker','hq'].includes(map[h]);
+const canBunker=h=>canPlace(h)&&!['road','bridge','forest','house','bldg','bunker','hq'].includes(map[h]);
 const unplaced=()=>roster.filter(u=>!units.includes(u));
 const deployDone=()=>!dep.bunkers&&(!unplaced().length||![...zone].some(canPlace));
 /* 进攻: 车头指向总部; 防守: 背向总部; rot 为玩家按 R 追加的旋转 */
