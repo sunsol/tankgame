@@ -65,9 +65,11 @@ function visionPenalty(a,b){
  }
  return best;
 }
+/* 敌军作弊: 360° 视野, 不受车头朝向限制(视距、山体遮挡、地形视野惩罚照旧) */
+const ENEMY_ALL_AROUND=true;
 const sees=(u,at,face,h)=>{
  const d=dist(at,h),penalty=visionPenalty(at,h);
- return d<=10&&d+penalty<=10&&(d<=2.2||offAngle(at,h,face)<=TANKS[u.type].view/2+.1)&&Number.isFinite(penalty);
+ return d<=10&&d+penalty<=10&&(d<=2.2||(ENEMY_ALL_AROUND&&u.side===1)||offAngle(at,h,face)<=TANKS[u.type].view/2+.1)&&Number.isFinite(penalty);
 };
 const alive=s=>units.filter(u=>u.hp>0&&u.side===s);
 const unitAt=i=>units.find(u=>u.at===i);

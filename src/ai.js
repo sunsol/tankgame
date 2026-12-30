@@ -58,18 +58,67 @@ function assaultStalled(u,f){
  else u.stall++;
  return u.stall>=2;
 }
+/* 本回合可能让开的友车: 上回合撞车的(只能停)和已决定原地不动的不算, 寻路时当障碍绕开 */
+const aiMovers=u=>new Set(alive(u.side).filter(o=>o.prevMode!=='crash'&&!(o.planned&&!o.order?.path)));
+function setRoute(u,md,path){
+ const end=path.at(-1);
+ u.order={mode:md,path,plan:[{turn:1,at:end.at,face:end.face,path,mode:md,via:[]}],targets:[end.at]};u.planned=true;
+}
+/* 原地不动: 能转向且最近敌车偏离车头较多就转过去; 快速车停不下来时只能记为受阻 */
+function idleOrder(u){
+ const foes=alive(1-u.side).filter(t=>teamSees(u.side,t.at));
+ const near=foes.length?foes.reduce((a,b)=>dist(u.at,a.at)<dist(u.at,b.at)?a:b):null;
+ if(near&&canShift(u.prevMode,'turn')&&offAngle(u.at,near.at,u.face)>(TANKS[u.type].fixed?20:45))u.order={mode:'turn',face:headTo(u.at,near.at)};
+ else u.order={mode:canShift(u.prevMode,'stop')?'stop':'slow'};
+ u.planned=true;
+}
+/* --- 敌军防撞: 下完命令后用正式的移动解算器预演一遍 --- */
+function ownBumps(){
+ const movers=[];
+ for(const u of units)if(u.side&&u.hp>0&&u.order?.path?.length>1)movers.push({u,path:u.order.path,i:1,pos:u.at,keys:[{t:0,at:u.at,face:u.face}],done:false,bump:false});
+ // 只用敌军掌握的信息: 己方车、残骸、看得见的我方车, 不偷看玩家本回合的命令
+ const occ=new Map(units.filter(u=>u.side||!u.hp||teamSees(1,u.at)).map(u=>[u.at,u]));
+ resolveMoves(movers,occ);
+ return movers.filter(m=>m.bump&&m.blocker?.side&&m.blocker.hp>0).sort((a,b)=>a.bumpT-b.bumpT);
+}
+/* 停在撞车点后面: 路径截到预演中实际走到的那一步 */
+function stopBehind(m){
+ const path=m.path.slice(0,m.i).map(s=>({...s}));
+ if(path.length<2)return idleOrder(m.u);
+ const total=Math.max(moveSpec(m.u.type,m.u.order.mode).budget,path.at(-1).cost,1);for(const s of path)s.t=s.cost/total;
+ setRoute(m.u,m.u.order.mode,path);
+}
+/* 会撞己方车的: 先按评分从高到低换路线, 没有合适的就停在后面 */
+function deconflict(){
+ let hits=ownBumps();
+ for(let n=0;hits.length&&n<60;n++){
+  const m=hits[0],u=m.u,cur=u.order;
+  const ends=new Set(units.filter(o=>o!==u&&o.side&&o.hp>0).map(o=>o.order?.path?.length>1?o.order.path.at(-1).at:o.at));
+  let found=false,tried=0;
+  for(const c of u.alt||[]){
+   if(c.md==='stop')idleOrder(u);
+   else{if(ends.has(c.h))continue;setRoute(u,c.md,pathOf(c.p,c.e))}
+   const next=ownBumps();
+   if(next.length<hits.length&&!next.some(x=>x.u===u)){found=true;break}
+   if(++tried>=80)break;
+  }
+  if(!found){u.order=cur;stopBehind(m)}
+  hits=ownBumps();
+ }
+ while(hits.length){hits.forEach(stopBehind);hits=ownBumps()} // 兜底: 路径只缩短, 必然收敛
+}
 function aiPlan(u,taken,preset=null){
  const foes=alive(1-u.side).filter(t=>teamSees(u.side,t.at));u.order=null;u.goals=[];u.squad=null;u.gather=null;u.planned=false;
  const nearest=foes.length?foes.reduce((a,b)=>dist(u.at,a.at)<dist(u.at,b.at)?a:b):null;
  const assault=isDefenseAssault(u);
  const goal=preset?.goal??(assault?hqIdx:nearest?nearest.at:known[u.side]??(u.side?zoneCenter():idx(Math.round(col(u.at)*.6+COLS*.2),Math.min(18,ROWS-1))));
- const f=field(goal);let best=null,bs=-1e9;
+ const f=field(goal);let best=null,bs=-1e9;const alt=[];
  const stalled=assault&&assaultStalled(u,f);
  const modes=preset?.hold?(canShift(u.prevMode,'stop')?['stop']:['slow']):stalled?['slow','normal','fast']:['stop','slow','normal','fast','rev'];
  for(const md of modes){
   if(!canShift(u.prevMode,md))continue;
   if(md==='rev'&&!nearest)continue;
-  const p=md==='stop'?{ends:new Map([[u.at,{cost:0}]])}:reach(u,md,blockedFor(u,new Set(alive(u.side).filter(o=>!(o.planned&&!o.order?.path))))) /* 已决定原地不动的友车要绕开 */;
+  const p=md==='stop'?{ends:new Map([[u.at,{cost:0}]])}:reach(u,md,blockedFor(u,aiMovers(u)));
   for(const [h,e] of p.ends){
    if(taken.has(h)||(md!=='stop'&&h===u.at))continue;
    const face=md==='stop'?u.face:e.key&7,was=u.mode;u.mode=md;
@@ -97,10 +146,11 @@ function aiPlan(u,taken,preset=null){
     s-=outside*24;
    }
    if(stalled)s=-f[h]*1.5+Math.random()*10; // 停滞: 不再权衡危险与掩体, 向总部推进(随机项用于打破反复互撞)
-   s+=Math.random()*2;u.mode=was;
+   s+=Math.random()*2;u.mode=was;alt.push({md,h,e,p,s});
    if(s>bs){bs=s;best={md,h,e,p}}
   }
  }
+ u.alt=alt.sort((a,b)=>b.s-a.s);
  if(!best){if(u.prevMode==='fast'){coast(u,taken);return}u.order={mode:'stop'};u.planned=true;taken.add(u.at);return}
  taken.add(best.h);u.planned=true;
  if(best.md==='stop'){
@@ -120,7 +170,7 @@ function aiPlan(u,taken,preset=null){
 const isEdge=i=>col(i)===0||row(i)===0||col(i)===COLS-1||row(i)===ROWS-1;
 function retreatPlan(u,f,taken){
  u.order=null;u.goals=[];u.squad=null;u.gather=null;u.planned=false;
- const blocked=blockedFor(u,new Set(alive(u.side).filter(o=>!(o.planned&&!o.order?.path))));
+ const blocked=blockedFor(u,aiMovers(u)),alt=[];
  if(hqIdx>=0&&u.at!==hqIdx)blocked.add(hqIdx);
  if(u.fleeBest===undefined||f[u.at]<u.fleeBest){u.fleeBest=f[u.at];u.fleeStall=0}else u.fleeStall++;
  const noise=u.prevMode==='crash'||u.fleeStall>=2?12:.5; // 撞车或连续两回合没靠近边缘: 加大随机, 换条路走
@@ -130,11 +180,11 @@ function retreatPlan(u,f,taken){
   const p=reach(u,md,blocked);
   for(const[h,e]of p.ends){
    if(h===u.at||taken.has(h))continue;
-   const s=-f[h]+Math.random()*noise;
+   const s=-f[h]+Math.random()*noise;alt.push({md,h,e,p,s});
    if(s>bs){bs=s;best={md,h,e,p}}
   }
  }
- u.planned=true;
+ u.planned=true;u.alt=alt.sort((a,b)=>b.s-a.s);
  if(!best){if(u.prevMode==='fast'){coast(u,taken);return}u.order={mode:'stop'};taken.add(u.at);return}
  taken.add(best.h);
  const path=pathOf(best.p,best.e);
@@ -169,20 +219,27 @@ function defendPlan(u,foes,taken){
   if(s<bs){bs=s;goal=h}
  }
  if(goal===null)return hold();
- const f=field(goal),blocked=blockedFor(u,new Set(alive(u.side).filter(o=>!(o.planned&&!o.order?.path))));
+ const f=field(goal),blocked=blockedFor(u,aiMovers(u)),alt=[];
  let best=null,bv=f[u.at];
  for(const md of ['slow','normal']){
   if(!canShift(u.prevMode,md))continue;
   const p=reach(u,md,blocked);
-  for(const[h,e]of p.ends){if(h===u.at||taken.has(h))continue;if(f[h]<bv){bv=f[h];best={md,h,e,p}}}
+  for(const[h,e]of p.ends){if(h===u.at||taken.has(h))continue;if(f[h]<f[u.at])alt.push({md,h,e,p,s:-f[h]});if(f[h]<bv){bv=f[h];best={md,h,e,p}}}
  }
  if(!best)return hold();
+ u.alt=alt.sort((a,b)=>b.s-a.s);
  taken.add(best.h);u.planned=true;
  const path=pathOf(best.p,best.e);
  u.order={mode:best.md,path,plan:[{turn:1,at:best.h,face:best.e.key&7,path,mode:best.md,via:[]}],targets:[best.h]};
 }
 function aiSide(list){
+ planSide(list);
+ if(list.some(u=>u.side))deconflict();
+ for(const u of list)u.alt=null;
+}
+function planSide(list){
  const taken=new Set();
+ for(const u of list)u.alt=[];
  if(retreating&&list.some(u=>u.side)){
   const edges=[];for(let i=0;i<CELLS;i++)if(isEdge(i)&&TER[map[i]].c<99)edges.push(i);
   const f=field(edges);
