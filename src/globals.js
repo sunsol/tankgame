@@ -13,6 +13,7 @@ const DEFAULT_ENEMY_TANK='丘吉尔III';
 /* 全局状态变量（原第 1 区末尾） */
 let hqIdx=-1; // 总部格索引，start() 时设置，<0 表示本图无总部
 let gone=[];
+let battleShots=[0,0,0,0,0,0]; // 本场 [我方射击,命中,击毁, 敌方射击,命中,击毁], 战役统计用
 let eventLog=[]; // 本场战斗事件记录 {turn,html}
 let retreating=false,retreatTurn=0; // 防守关敌军残部撤退状态
 let map,units,turn=1,phase='plan',mission=0,sel=new Set(),mode='normal',groupStyle='form',busy=false,over=null,msg='',gen=0,boxMode=false,wpMode=false,hover=null,pending=null,shooter=null,lastSide=1,vis=new Set(),fx=[],known=[null,null],shakeT0=0,shakeAmp=0,flashT0=0;

@@ -21,7 +21,7 @@
     }).join('');
     var spdNum = parseInt(t.spd, 10), cmpSpd = cmp ? parseInt(cmp.spd, 10) : null;
     var tank = (window.TankSVG && TankSVG.byName(t.name)) || null;
-    var img = tank ? TankSVG.wrapSVG(tank, undefined, w) : '';
+    var img = tank ? TankSVG.faceRight(tank, w) : '';
     return '<div class="tank-card" style="--tw:' + w + 'px">' +
       '<div class="tc-top">' + vals(t.tTS, t.tDef, '炮塔', cmp && cmp.tTS, cmp && cmp.tDef) + '</div>' +
       '<div class="tc-img">' + img + '</div>' +

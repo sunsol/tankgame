@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>战役统计报告</title>
+<link rel="stylesheet" href="styles/avatar.css">
+<style>
+ [hidden]{display:none!important}
+ body{margin:0;padding:30px 26px 60px;background:#141812;color:#e3dfc8;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+ main{max-width:1180px;margin:0 auto}
+ h1{margin:0;text-align:center;font-size:64px;font-weight:900;font-style:italic;letter-spacing:.22em;color:#ffd454;text-shadow:0 3px 0 rgba(90,50,0,.5),0 6px 14px rgba(0,0,0,.65)}
+ h1.lose{color:#f43f5e}
+ .sub{text-align:center;color:#9ea389;margin:8px 0 28px;font-size:17px}
+ h2{font-size:24px;color:#ffd454;letter-spacing:.12em;margin:38px 0 14px}
+ .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+ .tile{border:1px solid #3d4835;border-radius:8px;background:#1a2017;padding:14px 10px;text-align:center}
+ .tile b{display:block;font-size:34px;font-variant-numeric:tabular-nums;color:#ffe9a8}
+ .tile span{color:#9ea389;font-size:14px}
+ .scroll{overflow-x:auto}
+ table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+ th,td{border-bottom:1px solid #2e3828;padding:8px 10px;text-align:center}
+ th{color:#9ea389;font-weight:700}
+ td.win{color:#4ade80}td.perfect{color:#ffd454}td.lose{color:#f43f5e}
+ .aces{display:flex;flex-wrap:wrap;gap:18px}
+ .ace{text-align:center;font-size:14px;color:#9ea389;line-height:1.7}
+ .ace b{display:block;font-size:18px;color:#ffe9a8}
+ .tanks{display:flex;flex-wrap:wrap;gap:12px}
+ .tankbox{width:190px;border:1px solid #3d4835;border-radius:8px;background:#1a2017;padding:8px 5px;text-align:center;font-size:14px}
+ .tankbox svg{width:180px;height:auto;display:block;margin:0 auto}
+ .tankbox b{color:#ffe9a8;font-size:18px}
+ .names{line-height:2;color:#b9b7a4}
+ .note{color:#e8a838;text-align:center}
+ .back{display:block;margin:44px auto 0;background:#f0a830;color:#181409;border:1px solid #ffd070;border-radius:4px;padding:11px 44px;font-size:18px;font-weight:800;cursor:pointer}
+</style></head><body>
+<main id="main"></main>
+<button class="back" id="back">返回开始页面</button>
+
+<script src="src/avatar.js?v=17"></script>
+<script src="src/tanksvg.js?v=18"></script>
+<script src="src/campaign-data.js?v=7"></script>
+<script>
+(function(){
+  'use strict';
+  document.getElementById('back').onclick = () => { location.href = 'start.html'; };
+  const main = document.getElementById('main');
+  let R = null;
+  try { if (location.hash.startsWith('#r=')) R = JSON.parse(decodeURIComponent(location.hash.slice(3))); } catch (e) {}
+  try { if (!R) R = JSON.parse(localStorage.getItem('shahai2-report')); } catch (e) {}
+  if (!R) { main.innerHTML = '<p class="sub">还没有已结束战役的统计报告。</p>'; return; }
+
+  const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const TIER = { perfect: '完胜', great: '大胜', mid: '中胜', win: '胜利', lose: '失败' };
+  const STATUS = { ok: '健在', wounded: '负伤', dead: '阵亡', discharged: '除役' };
+  const log = R.log, sum = f => log.reduce((a, b) => a + f(b), 0);
+  const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+  const merge = key => { const o = {}; for (const b of log) for (const [k, v] of Object.entries(b[key])) o[k] = (o[k] || 0) + v; return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+  const lossOf = b => b.crew.filter(c => c[2]).length;
+  const fateCount = (b, f) => b.crew.filter(c => c[2] === f).length;
+  const person = new Map(R.crew.map(p => [p.id, p]));
+
+  const win = R.result === 'victory';
+  const wins = log.filter(b => b.tier !== 'lose').length;
+  const kills = sum(b => b.foeK), losses = sum(lossOf);
+  const last = log.length ? CAMPAIGN_STAGES[log[log.length - 1].stage - 1].title : '';
+  let h = `<h1 class="${win ? '' : 'lose'}">${win ? '战役胜利' : '战役失败'}</h1>` +
+    `<div class="sub">共出战 ${R.battles} 场 · 胜 ${wins} 负 ${log.length - wins}${last ? ` · 最后一战：${last}` : ''}</div>`;
+  if (log.length < R.battles) h += `<p class="note">有 ${R.battles - log.length} 场战斗发生在统计功能加入之前，下面的数字不包含它们。</p>`;
+
+  const tiles = [
+    [sum(b => b.turns), '总回合数'], [kills, '击毁敌车'], [losses, '损失坦克'],
+    [losses ? (kills / losses).toFixed(1) : '—', '交换比（击毁 / 损失）'],
+    [pct(sum(b => b.shots[1]), sum(b => b.shots[0])), `我方命中率（${sum(b => b.shots[0])} 发）`],
+    [pct(sum(b => b.shots[4]), sum(b => b.shots[3])), `敌方命中率（${sum(b => b.shots[3])} 发）`],
+    [R.crew.filter(p => p.status === 'dead').length, '阵亡车长'], [sum(b => fateCount(b, '负伤')), '负伤人次'],
+    [log.filter(b => b.hq).length, '占领总部'], [R.crew.length, '服役车长']
+  ];
+  h += '<div class="tiles">' + tiles.map(([v, k]) => `<div class="tile"><b>${v}</b><span>${k}</span></div>`).join('') + '</div>';
+
+  h += '<h2>评级</h2><div class="tiles">' + Object.entries(TIER).map(([k, n]) =>
+    `<div class="tile"><b>${log.filter(b => b.tier === k).length}</b><span>${n}</span></div>`).join('') + '</div>';
+
+  h += '<h2>逐场战绩</h2><div class="scroll"><table><tr><th>场次</th><th>战场</th><th>敌军</th><th>结果</th><th>回合</th><th>击毁敌车</th><th>损失</th><th>阵亡 / 负伤</th><th>我方命中率</th></tr>' +
+    log.map(b => `<tr><td>${b.n}</td><td>${CAMPAIGN_STAGES[b.stage - 1].title}</td><td>${b.faction === 'uk' ? '英军' : '美军'}</td>` +
+      `<td class="${b.tier === 'lose' ? 'lose' : b.tier === 'perfect' ? 'perfect' : 'win'}">${b.retreat ? '撤退' : TIER[b.tier]}</td>` +
+      `<td>${b.turns}</td><td>${b.foeK} / ${b.foeN}</td><td>${lossOf(b)}</td><td>${fateCount(b, '阵亡')} / ${fateCount(b, '负伤')}</td>` +
+      `<td>${pct(b.shots[1], b.shots[0])}</td></tr>`).join('') + '</table></div>';
+
+  /* 王牌车长: 按累计击破排序 */
+  const sorties = new Map();
+  for (const b of log) for (const [id] of b.crew) sorties.set(id, (sorties.get(id) || 0) + 1);
+  const aces = R.crew.filter(p => p.td > 0).sort((a, b) => b.td - a.td || (sorties.get(b.id) || 0) - (sorties.get(a.id) || 0)).slice(0, 6);
+  h += '<h2>王牌车长</h2><div class="aces">' + (aces.map((p, i) =>
+    `<div class="ace">${CrewAvatar.crewCardHTML(Object.assign({}, p), 170)}<b>第 ${i + 1} 名 · 击破 ${p.td}</b>出战 ${sorties.get(p.id) || 0} 场 · ${STATUS[p.status] || ''}</div>`).join('') || '<div class="names">本次战役无人取得击破。</div>') + '</div>';
+
+  /* 坦克分项; 战果页里敌车朝左, 我方朝右 */
+  const tankList = (rows, enemy, unit) => rows.length ? '<div class="tanks">' + rows.map(([name, n]) => {
+    const t = TankSVG.byName(name);
+    return `<div class="tankbox">${t ? (enemy ? TankSVG.wrapSVG(t, undefined, 180) : TankSVG.faceRight(t, 180)) : ''}${esc(name)}<br><b>${n}</b> ${unit}</div>`;
+  }).join('') + '</div>' : '<div class="names">无</div>';
+  h += '<h2>击毁敌车</h2>' + tankList(merge('foeTypes'), true, '辆');
+  h += '<h2>我方坦克战果</h2>' + tankList(merge('killTypes'), false, '次击破');
+  h += '<h2>我方坦克损失</h2>' + tankList(merge('lostTypes'), false, '辆');
+
+  const dead = R.crew.filter(p => p.status === 'dead');
+  h += '<h2>阵亡名单</h2><div class="names">' + (dead.map(p =>
+    `${esc(p.name)}（${CrewAvatar.rankNameFromTd(p.td)}，击破 ${p.td}）`).join('　·　') || '全员生还。') + '</div>';
+  main.innerHTML = h;
+})();
+</script></body></html>

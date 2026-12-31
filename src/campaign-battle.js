@@ -82,7 +82,7 @@ function startCampaignBattle(){
  def.enemies=def.enemies.slice(0,types.length).map((e,i)=>({...e,t:types[i]}));
  const crew=Campaign.deployed(s);
  def.me=crew.map(p=>p.tank);def.name=st.title;
- start(st.title,def);
+ start(st.title,def);tagUnits();
  roster.forEach((u,i)=>{const p=crew[i];Object.assign(u,{crewId:p.id,name:p.name,skill:p.hr,ag:p.ag,st:p.es,person:{...p}})});
  if(st.type==='attack')for(const u of units.filter(u=>u.side)){u.presetEnabled=!!u.presetOrders.length;u.presetIndex=0;u.presetWaitIndex=-1;u.presetWaitLeft=0;}
  if(st.type==='defense'){
@@ -110,6 +110,7 @@ function startCampaignBattle(){
  msg=`<b>第 ${s.battles+1} 战 · ${st.title}</b>（敌军：${b.faction==='uk'?'英军':'美军'}）<br>`+
   (st.type==='attack'?'进攻：消灭敌军或占领总部。':'防守：守住总部，消灭全部来犯之敌。')+' '+deployHint();
  sel=new Set(alive(0).slice(0,1));refresh();home();ui();
+ if(b.snap&&restoreBattle(b.snap))return;
  if(Number(b.stage)===1)showGuideOnce('tiger-license','战役中，坦克手晋升到大校后，才有资格驾驶虎式坦克。');
 }
 
@@ -118,9 +119,9 @@ function campaignFinish(){
  if(campaignDone)return;campaignDone=true;
  const foes=allUnits().filter(u=>u.side===1),mine=allUnits().filter(u=>u.side===0);
  Campaign.settle({
-  win:over==='win',retreat:over==='retreat',hq:units.some(u=>!u.side&&u.hp&&u.at===hqIdx),
+  win:over==='win',retreat:over==='retreat',turns:turn,shots:battleShots,hq:units.some(u=>!u.side&&u.hp&&u.at===hqIdx),
   enemyNames:foes.map(u=>u.type),destroyed:foes.map((u,i)=>u.hp?-1:i).filter(i=>i>=0),
-  crew:mine.map(u=>({id:u.crewId,kills:u.tp||0,fate:u.hp?'':u.cmdr}))
+  crew:mine.map(u=>({id:u.crewId,type:u.type,kills:u.tp||0,fate:u.hp?'':u.cmdr}))
  });
  setTimeout(()=>Campaign.advanceToReport(),2200);
 }

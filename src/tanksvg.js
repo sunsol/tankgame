@@ -878,5 +878,7 @@
     const norm = s => String(s == null ? '' : s).replace(/[（(].*?[）)]/g, '').trim();
     return TANKS.find(t => t.name === name) || TANKS.find(t => norm(t.name) === norm(name));
   }
-  window.TankSVG = { TANKS, wrapSVG, byName };
+  // 不分敌我一律车头朝右(坦克数据卡用); 瓦片原图朝左需翻转, 矢量后备图原本朝右
+  const faceRight = (tank, widthPx) => wrapSVG(tank, !!SPRITE_SIZE[tank.id], widthPx);
+  window.TankSVG = { TANKS, wrapSVG, faceRight, byName };
 })();

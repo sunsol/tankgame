@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const KEY = 'shahai2-campaign';
+  const REPORT_KEY = 'shahai2-report'; // 战役结束后的统计报告(存档清掉后仍保留)
   const STAGES = window.CAMPAIGN_STAGES;
   const MAX_DEPLOY = 10, MAX_RESERVE = 10, MAX_TOTAL = 40;
   /* 军衔.csv */
@@ -77,7 +78,7 @@
   }
 
   function newGame() {
-    const s = { v: 1, battles: 0, crew: [], deploy: [], options: [1], battle: null, report: null, page: 'cutscene', over: null, lastResult: null };
+    const s = { v: 1, battles: 0, crew: [], deploy: [], options: [1], battle: null, report: null, stats: { battles: [] }, page: 'cutscene', over: null, lastResult: null };
     for (let i = 0; i < MAX_DEPLOY; i++) { const p = recruit(s); p.rookie = false; s.deploy.push(p.id); }
     return save(s);
   }
@@ -97,6 +98,32 @@
     const a = pick(free), add = Math.min(n, 100 - p[a]);
     p[a] += add;
     return [a, add];
+  }
+
+  /* 一场战斗的统计摘要(只存汇总数, 控制存档体积) */
+  function battleRecord(s, st, r, tier) {
+    const bump = (o, k, n) => { o[k] = (o[k] || 0) + (n || 1); };
+    const foeTypes = {}, lostTypes = {}, killTypes = {};
+    r.destroyed.forEach(i => bump(foeTypes, r.enemyNames[i]));
+    for (const c of r.crew) {
+      const type = c.type || person(s, c.id).tank;
+      if (c.fate) bump(lostTypes, type);
+      if (c.kills) bump(killTypes, type, c.kills);
+    }
+    return { n: s.battles, stage: st.id, tier, retreat: !!r.retreat, hq: !!r.hq, faction: s.battle.faction,
+      turns: r.turns || 0, foeN: r.enemyNames.length, foeK: r.destroyed.length, foeTypes, lostTypes, killTypes,
+      shots: (r.shots || [0, 0, 0, 0, 0, 0]).slice(), crew: r.crew.map(c => [c.id, c.kills, c.fate]) };
+  }
+  const finalReport = s => ({
+    result: s.over, battles: s.battles, log: (s.stats && s.stats.battles) || [],
+    crew: s.crew.map(p => ({ id: p.id, name: p.name, td: p.td, hr: p.hr, ag: p.ag, es: p.es, status: p.status }))
+  });
+  /* 战役结束: 留下统计报告, 清掉存档, 胜利先放结束影片再看报告, 失败直接看报告 */
+  function endCampaign(s) {
+    const data = JSON.stringify(finalReport(s));
+    try { localStorage.setItem(REPORT_KEY, data); } catch (e) {}
+    clearSave();
+    location.replace((s.over === 'victory' ? 'victory.html' : 'report.html') + '#r=' + encodeURIComponent(data));
   }
 
   /* 战斗结果 -> 存档。r={win, retreat, hq, enemyNames, destroyed:[idx], crew:[{id,kills,fate:''|'负伤'|'阵亡'}]} */
@@ -140,6 +167,7 @@
     }
     s.deploy = s.deploy.filter(id => person(s, id).status === 'ok');
     s.battles++;
+    (s.stats || (s.stats = { battles: [] })).battles.push(battleRecord(s, st, r, tier));
 
     s.report = { stage: st.id, tier, label: TIER_LABEL[tier], faction: s.battle.faction, enemyNames: r.enemyNames, destroyed: r.destroyed, cards, promotions, retreat: !!r.retreat };
     s.lastResult = r.win ? 'win' : 'lose';
@@ -171,8 +199,7 @@
   function advance(from) {
     const s = load();
     if (!s || s.page !== from) { if (s) location.replace(url(s.page)); return; }
-    if (s.over === 'gameover') { clearSave(); location.href = 'start.html'; return; } // 整个战役失败: 清存档并回开始页(胜利/单场失败不走此路)
-    if (s.over === 'victory') { clearSave(); location.href = 'victory.html'; return; } // 整个战役胜利: 清存档并去胜利页
+    if (s.over) { endCampaign(s); return; } // 整个战役胜利或失败(单场失败不走此路)
     s.page = ORDER.slice(ORDER.indexOf(from) + 1).find(p => needs(s, p)) || 'cutscene';
     save(s);
     location.href = url(s.page);
@@ -183,8 +210,7 @@
     const s = load();
     if (!s) { location.replace('battle.html'); throw new Error('无战役存档'); }
     if (s.page === 'index') { s.page = 'battle'; save(s); } // 旧存档页面名迁移(index.html 更名为 battle.html)
-    if (s.over === 'gameover' && page !== 'battle-end') { clearSave(); location.replace('start.html'); throw new Error('战役已结束'); }
-    if (s.over === 'victory' && page !== 'battle-end') { clearSave(); location.replace('victory.html'); throw new Error('战役胜利'); }
+    if (s.over && page !== 'battle-end') { endCampaign(s); throw new Error('战役已结束'); }
     if (s.page !== page) { location.replace(url(s.page)); throw new Error('跳转到 ' + s.page); }
     return s;
   }

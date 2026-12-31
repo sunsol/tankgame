@@ -15,5 +15,5 @@
   document.addEventListener('pointerdown', function(){
     if (v.muted) { v.muted = false; v.play().catch(function(){}); } // 首次交互解锁声音
   }, { once: true });
-  document.addEventListener('click', function(){ location.href = 'start.html'; });
+  document.addEventListener('click', function(){ location.href = 'report.html' + location.hash; }); // 影片之后看战役统计
 </script></body></html>

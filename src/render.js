@@ -216,9 +216,62 @@ addEventListener('message',e=>{
  else if(m.tankShot==='size'&&m.h>160)fr.style.height=m.h+'px';
 });
 $('shotpop')?.addEventListener('mousedown',()=>closeShotPop()); // 点击遮罩空白处关闭
+/* ---- 战场俯视造型: 按车种分五种(data/坦克数据.csv「车种」列)。单位=格, x 轴正向=车头 ----
+   L/W 车体长宽; pivot 炮塔(战斗室)中心在车体纵轴上的位置: 突击炮靠前, 自走炮靠后;
+   barW 炮管粗细; track 单侧履带宽度占车宽比例 */
+const SHAPES={
+ '轻坦克':{L:.50,W:.38,pivot:0,   barW:.05, track:.27},
+ '中坦克':{L:.62,W:.45,pivot:0,   barW:.07, track:.28},
+ '重坦克':{L:.86,W:.68,pivot:-.02,barW:.115,track:.30},
+ '突击炮':{L:.70,W:.52,pivot:.13, barW:.085,track:.27},
+ '自走炮':{L:.70,W:.46,pivot:-.18,barW:.065,track:.25}
+};
+/* gun = 炮塔中心到炮口的长度: 炮口伸出车头的量按火炮等级(音效档)递增 */
+function tankShape(type){
+ const T=TANKS[type],S=SHAPES[T.cls]||SHAPES['中坦克'];
+ return{...S,cls:T.cls,gun:S.L/2+[.09,.15,.21][T.sfx]-S.pivot};
+}
+/* 炮口位置: 炮塔中心随车体朝向偏移, 炮管再按炮塔朝向伸出 */
+function muzzleOf(u,gunAng){
+ const S=tankShape(u.type),h=u.face*Math.PI/4,[x,y]=POS[u.at];
+ return[x+Math.cos(h)*S.pivot+Math.cos(gunAng)*(S.gun+.05),y+Math.sin(h)*S.pivot+Math.sin(gunAng)*(S.gun+.05)];
+}
+const shapePoly=(pts,fill,edge)=>{g.beginPath();pts.forEach((p,k)=>g[k?'lineTo':'moveTo'](...p));g.closePath();g.fillStyle=fill;g.fill();if(edge){g.strokeStyle=edge;g.lineWidth=.03;g.stroke()}};
+function drawHull(S,body,dark){
+ const{L,W}=S,tw=W*S.track;
+ g.fillStyle=dark;g.fillRect(-L/2,-W/2,L,tw);g.fillRect(-L/2,W/2-tw,L,tw);
+ const bw=W-tw*2+.05;g.fillStyle=body;g.fillRect(-L*.45,-bw/2,L*.9,bw);
+ if(S.cls==='重坦克'){g.fillStyle=dark;for(const x of[-.37,-.31])g.fillRect(x*L,-bw*.34,.025,bw*.68)} // 发动机舱格栅
+ if(S.cls==='突击炮'){g.fillStyle=dark;for(const x of[-.38,-.30,-.22])g.fillRect(x*L,-bw*.36,.025,bw*.72)} // 后部空甲板
+}
+/* 炮塔与炮管: 原点已移到炮塔中心并转到炮塔朝向, rec=炮管后坐量 */
+function drawTurret(S,top,dark,rec){
+ const gun=()=>{
+  g.fillStyle=dark;g.fillRect(-rec,-S.barW/2,S.gun,S.barW);
+  if(S.cls==='重坦克')g.fillRect(S.gun-.09-rec,-S.barW*.9,.09,S.barW*1.8); // 炮口制退器
+ };
+ if(S.cls==='自走炮'){ // 后置敞顶战斗室: 后方开口, 火炮架在里面
+  shapePoly([[-.17,-.21],[.11,-.21],[.17,-.11],[.17,.11],[.11,.21],[-.17,.21]],'#2b261b');
+  g.strokeStyle=top;g.lineWidth=.07;g.beginPath();g.moveTo(-.17,-.19);g.lineTo(.09,-.19);g.lineTo(.15,-.1);g.lineTo(.15,.1);g.lineTo(.09,.19);g.lineTo(-.17,.19);g.stroke();
+  gun();g.fillStyle=dark;g.fillRect(-.1-rec,-.07,.14,.14);return; // 炮尾
+ }
+ gun();
+ if(S.cls==='突击炮'){ // 低矮固定战斗室, 前窄后宽
+  shapePoly([[-.19,-.23],[.09,-.19],[.19,-.09],[.19,.09],[.09,.19],[-.19,.23]],top,dark);
+  g.fillStyle=dark;g.fillRect(-.11,-.14,.08,.08);g.fillRect(.13,-.075,.07,.15);return; // 车长舱盖与炮盾
+ }
+ if(S.cls==='重坦克'){ // 大型多边形炮塔 + 车长指挥塔
+  shapePoly([[-.24,-.15],[-.13,-.23],[.13,-.23],[.23,-.1],[.23,.1],[.13,.23],[-.13,.23],[-.24,.15]],top,dark);
+  g.fillStyle=dark;g.beginPath();g.arc(-.1,-.09,.065,0,7);g.fill();return;
+ }
+ const r=S.cls==='轻坦克'?.095:.13;
+ if(S.cls==='中坦克'){g.fillStyle=top;g.fillRect(-r-.07,-r*.62,.11,r*1.24)} // 尾舱
+ g.fillStyle=top;g.beginPath();g.arc(0,0,r,0,7);g.fill();g.strokeStyle=dark;g.lineWidth=.025;g.stroke();
+}
 function tank(u){
- const[x,y]=u.draw||POS[u.at],foe=u.side,T=TANKS[u.type];g.save();g.translate(x,y);
+ const[x,y]=u.draw||POS[u.at],foe=u.side,T=TANKS[u.type],S=tankShape(u.type);g.save();g.translate(x,y);
  if(!u.hp){
+  const k=S.L/.66;g.scale(k,k);
   g.fillStyle='rgba(30,22,12,.68)';g.beginPath();g.ellipse(0,0,.35,.25,.5,0,7);g.fill();
   g.strokeStyle='#2a2013';g.lineWidth=.08;g.beginPath();g.moveTo(-.18,-.12);g.lineTo(.18,.12);g.moveTo(.18,-.15);g.lineTo(-.12,.15);g.stroke();
   g.restore();return;
@@ -231,24 +284,12 @@ function tank(u){
  g.save();g.globalAlpha=phase==='fire'&&u.fired?.62:1;
  const hullAng=u.drawFace!==null&&u.drawFace!==undefined?u.drawFace:u.face*Math.PI/4;
  g.rotate(hullAng);
- const k=(T.cls==='重坦克'?1.12:T.cls==='轻坦克'?.82:.96)*.6,L=1.2*k,Wd=.9*k;
- const bLen=T.sfx>=2?.62:T.sfx>=1?.5:.42;
  const turretAng=T.fixed?hullAng:(u.drawTurret!=null?u.drawTurret:(u.drawFace==null&&u.turretAng!=null?u.turretAng:hullAng)); // 炮塔朝向: 转塔动画/静止保持瞄准角, 移动中随车头
- const drawTurretBarrel=()=>{
-  g.save();g.rotate(turretAng-hullAng);
-   let rec=0;if(u.recoilT0){const rt=(performance.now()-u.recoilT0)/280;if(rt>=1)u.recoilT0=0;else rec=Math.sin(rt*Math.PI)*.1*(u.recoilPow||.7)} // 炮口后坐: 沿炮管轴回退再复位
-   if(rec)g.translate(-rec,0);
-  g.fillStyle=dark;g.fillRect(0,-.045*(T.sfx>=2?1.2:1),bLen,.09*(T.sfx>=2?1.2:1));
-  if(T.fixed){g.fillStyle=top;g.fillRect(-L*.32,-Wd*.24,L*.52,Wd*.48)}
-  else{g.fillStyle=top;g.beginPath();g.arc(-.03,0,.28*k,0,7);g.fill();if(T.cls==='重坦克'){g.fillStyle=dark;g.fillRect(bLen-.06,-.07,.09,.14)}}
-  g.restore();
- };
- if(map[u.at]==='bunker'||map[u.at]==='hq'||map[u.at]==='house'){ // 在阵地/总部/房屋内只露炮塔与炮管
-  drawTurretBarrel();g.restore();g.restore();return;
- }
- g.fillStyle=dark;g.fillRect(-L/2,-Wd/2,L,Wd*.29);g.fillRect(-L/2,Wd*.21,L,Wd*.29);
- g.fillStyle=body;g.fillRect(-L*.46,-Wd*.3,L*.92,Wd*.6);
- drawTurretBarrel();
+ let rec=0;if(u.recoilT0){const rt=(performance.now()-u.recoilT0)/280;if(rt>=1)u.recoilT0=0;else rec=Math.sin(rt*Math.PI)*.1*(u.recoilPow||.7)} // 炮口后坐: 沿炮管轴回退再复位
+ // 在阵地/总部/房屋内只露炮塔与炮管
+ if(!(map[u.at]==='bunker'||map[u.at]==='hq'||map[u.at]==='house'))drawHull(S,body,dark);
+ g.translate(S.pivot,0);g.rotate(turretAng-hullAng); // 先移到炮塔中心再旋转, 偏置炮塔绕自身中心转
+ drawTurret(S,top,dark,rec);
  g.restore();g.restore();
 }
 function drawDeployGhost(h){
@@ -257,9 +298,10 @@ function drawDeployGhost(h){
  const[x,y]=POS[h];g.save();g.translate(x,y);g.strokeStyle='#fffbe0';g.lineWidth=.06;g.setLineDash([.11,.07]);
  if(bunker){g.beginPath();g.arc(0,.15,.36,Math.PI,0);g.closePath();g.stroke();g.strokeRect(-.4,.15,.8,.12)}
  else{
+  const S=tankShape(u.type);
   g.rotate(deployFace(h)*Math.PI/4);
-  g.strokeRect(-.36,-.27,.72,.54);g.beginPath();g.arc(-.03,0,.17,0,7);g.stroke();
-  g.beginPath();g.moveTo(.14,0);g.lineTo(.62,0);g.stroke();
+  g.strokeRect(-S.L/2,-S.W/2,S.L,S.W);g.beginPath();g.arc(S.pivot,0,S.W*.3,0,7);g.stroke();
+  g.beginPath();g.moveTo(S.pivot+S.W*.3,0);g.lineTo(S.pivot+S.gun,0);g.stroke();
  }
  g.restore();
 }

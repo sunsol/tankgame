@@ -169,7 +169,7 @@ async function fire(a,t){
   a.turretAng=tAng;a.drawTurret=null;
  }
  if(!rotated){await wait(2000);if(my!==gen)return} // 炮塔无需转动(已对准/固定炮)时先等2秒再开火出动画窗, 拉开开火间隔(2秒为待测试值)
- const hit=Math.random()*100<s.hit;
+ const hit=Math.random()*100<s.hit,si=a.side?3:0;battleShots[si]++;if(hit)battleShots[si+1]++;
  let ppt=null,proll=0,resKind='miss',resLine=pickSay(SAY.miss); // 出膛前预掷结果/部位/穿深/台词(供我方开火特写弹窗同步参数, 与下文结算共用同一次随机数)
  if(hit){let r=Math.random();ppt=s.parts[s.parts.length-1];for(const p of s.parts){if(r<=p.prob){ppt=p;break}r-=p.prob}
   if(ppt.bunker){resKind='bounce';resLine=pickSay(SAY.bunker)}
@@ -184,9 +184,9 @@ async function fire(a,t){
   if(my!==gen)return;
   await wait(200);if(my!==gen)return;
  }else playSfx(TANKS[a.type].sfx); // 有特写窗时炮声由特写窗播放
- const sAng2=TT.fixed?a.face*Math.PI/4:(a.turretAng??a.face*Math.PI/4),bLen2=TT.sfx>=2?.62:TT.sfx>=1?.5:.42;
- const muzzle=[from[0]+Math.cos(sAng2)*(bLen2+.05),from[1]+Math.sin(sAng2)*(bLen2+.05)],missPt=[to[0]+.6,to[1]-.4];
- const now0=performance.now();a.recoilT0=now0;a.recoilPow=TT.sfx>=2?1:TT.sfx>=1?.7:.45; // 后坐开始(至靶向转塔角与炮管长与 render.js tank() 同式)
+ const sAng2=TT.fixed?a.face*Math.PI/4:(a.turretAng??a.face*Math.PI/4);
+ const muzzle=muzzleOf(a,sAng2),missPt=[to[0]+.6,to[1]-.4];
+ const now0=performance.now();a.recoilT0=now0;a.recoilPow=TT.sfx>=2?1:TT.sfx>=1?.7:.45; // 后坐开始(炮口位置与 render.js 造型一致)
  fx.push({k:'mz',a:muzzle,ang:sAng2,t0:now0,d:150,r:.3+TT.sfx*.13});
  spawnBurst({xy:muzzle,kinds:TT.sfx>=2?[['smoke',7],['dust',6]]:[['smoke',5]],dir:sAng2});
  const trDur=Math.round(Math.min(340,150+Math.hypot(to[0]-from[0],to[1]-from[1])*22));
@@ -209,7 +209,7 @@ async function fire(a,t){
     fx.push({k:'boom',at:t.at,t0:performance.now(),d:250,r:.32});
     t.hitT0=performance.now();spawnBurst({xy:to,kinds:[['spark',26],['smoke',5]]}); // 未击穿: 火花四溅
    }else{
-    t.hp=0;t.deadTurn=turn;a.tp=(a.tp??0)+1;c='#ffd45c'; // tp 功勋计数
+    t.hp=0;t.deadTurn=turn;a.tp=(a.tp??0)+1;battleShots[si+2]++;c='#ffd45c'; // tp 功勋计数
     if(t.side===0){
      t.cmdr=Math.random()*100<(100-(t.st??50))?'阵亡':'负伤'; // st 强壮 50 时为 50/50
      v=`击毁·车长${t.cmdr}`;
@@ -294,8 +294,8 @@ function go(){
  if(phase==='deploy'){
   if(!deployDone()){msg=deployHint();return ui()}
   if(!alive(1).length){msg='这张地图没有敌军，请先在“地图编辑器”中添加敌军。';return ui()}
-  phase='plan';mode='normal';sel=new Set();clearCaches();ensureValidMode();msg='第 1 回合，下达移动命令。';showGuideTip('战斗开始后，先选中我方坦克，再选择移动方式并点击地图指定目的地。');return ui();
+  phase='plan';mode='normal';sel=new Set();clearCaches();ensureValidMode();msg='第 1 回合，下达移动命令。';saveBattle();showGuideTip('战斗开始后，先选中我方坦克，再选择移动方式并点击地图指定目的地。');return ui();
  }
- if(phase==='plan'){execute();if(!showGuideOnce('crew-es','坦克手健壮强度越高，坦克被击毁时越有机会负伤生还。'))showGuideTip('确认路线后点击“执行移动”；双方移动结束后，就可以为我方坦克分配射击目标。')}else if(phase==='fire'&&!fireRunning){startFireExec();showGuideOnce('crew-ag','坦克手反应速度越高，越容易抢在敌人之前开火、掌握先手。')}
+ if(phase==='plan'){saveBattle();execute().then(saveBattle);if(!showGuideOnce('crew-es','坦克手健壮强度越高，坦克被击毁时越有机会负伤生还。'))showGuideTip('确认路线后点击“执行移动”；双方移动结束后，就可以为我方坦克分配射击目标。')}else if(phase==='fire'&&!fireRunning){saveBattle();startFireExec().then(saveBattle);showGuideOnce('crew-ag','坦克手反应速度越高，越容易抢在敌人之前开火、掌握先手。')}
 }
 
