@@ -1,20 +1,20 @@
 /* 本文件由原 game.html 按编号分区机械拆出，加载顺序见 battle.html；共享全局作用域，勿单独改名变量。 */
 /**
- * ================ 11. 输入与地图编辑器 ================
+ * ================ 11. 输入 ================
  */
 const xy=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 function cellAt(sx,sy){const x=cam.x+sx/cam.z,y=cam.y+sy/cam.z,c=Math.floor(x),r=Math.floor(y);return c>=0&&c<COLS&&r>=0&&r<ROWS?idx(c,r):null}
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('pointerdown',e=>{
  const[x,y]=xy(e);cv.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[x,y]);
- if(pointers.size===2){const[a,b]=[...pointers.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};if(stroke)cancelStroke();drag=null;return}
- if(phase==='edit'&&e.button===0)return strokeStart(e,x,y);
+ if(pointers.size===2){const[a,b]=[...pointers.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};EDITOR?.cancelStroke();drag=null;return}
+ if(phase==='edit'&&e.button===0)return EDITOR?.strokeStart(e,x,y);
  const touch=e.pointerType!=='mouse';drag={id:e.pointerId,x,y,x2:x,y2:y,lx:x,ly:y,moved:false,touch,kind:e.button>0||phase==='edit'?'pan':(boxMode||!touch)?'box?':'pan?'};
 });
 cv.addEventListener('pointermove',e=>{
  const[x,y]=xy(e);if(pointers.has(e.pointerId))pointers.set(e.pointerId,[x,y]);
  if(pinch&&pointers.size===2){const[a,b]=[...pointers.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;cam.x-=(mx-pinch.x)/cam.z;cam.y-=(my-pinch.y)/cam.z;zoom(d/pinch.d,mx,my);pinch={d,x:mx,y:my};return}
- if(stroke&&stroke.id===e.pointerId){strokeMove(x,y);if(e.pointerType==='mouse'&&hover!==null)$('info').innerHTML=describe(hover);return}
+ if(EDITOR?.stroking(e.pointerId)){EDITOR.strokeMove(x,y);if(e.pointerType==='mouse'&&hover!==null)$('info').innerHTML=describe(hover);return}
  if(drag&&drag.id===e.pointerId){drag.x2=x;drag.y2=y;
   if(Math.hypot(x-drag.x,y-drag.y)>(drag.touch?12:7)){drag.moved=true;drag.kind=drag.kind.replace('?','')}
   if(drag.moved&&drag.kind==='pan'){cam.x-=(x-drag.lx)/cam.z;cam.y-=(y-drag.ly)/cam.z;clamp()}
@@ -23,9 +23,9 @@ cv.addEventListener('pointermove',e=>{
 });
 cv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){hover=null;$('info').innerHTML=msg}});
 const release=e=>{pointers.delete(e.pointerId);if(pointers.size<2)pinch=null};
-cv.addEventListener('pointercancel',e=>{release(e);drag=null;if(stroke)cancelStroke()});
+cv.addEventListener('pointercancel',e=>{release(e);drag=null;EDITOR?.cancelStroke()});
 cv.addEventListener('pointerup',e=>{
- release(e);if(stroke&&stroke.id===e.pointerId)return strokeEnd();if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;
+ release(e);if(EDITOR?.stroking(e.pointerId))return EDITOR.strokeEnd();if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;
  if(d.moved){
   if(d.kind==='box'&&(phase==='plan'||phase==='fire')&&!busy){const[a,b]=[d.x,d.x2].sort((p,q)=>p-q),[c,f]=[d.y,d.y2].sort((p,q)=>p-q);
    const inside=alive(0).filter(u=>{const sx=(POS[u.at][0]-cam.x)*cam.z,sy=(POS[u.at][1]-cam.y)*cam.z;return sx>=a&&sx<=b&&sy>=c&&sy<=f});
@@ -55,24 +55,14 @@ $('all').onclick=()=>{if(busy||over||phase==='fire'||phase==='deploy')return;sel
 $('box').onclick=()=>{boxMode=!boxMode;$('box').classList.toggle('on',boxMode);$('box').setAttribute('aria-pressed',boxMode)};
 $('wp').onclick=()=>{if(busy||over||phase!=='plan')return;wpMode=!wpMode;setWpBtn();msg=wpMode?'途经点模式：点击空地追加中间点。':'已关闭途经点模式。';ui()};
 const closeMenu=()=>{$('more').hidden=true;$('menu').setAttribute('aria-expanded',false)};
-for(const id of['restart','editor','mission'])$(id).addEventListener(id==='mission'?'change':'click',closeMenu);
+for(const id of['restart','mission'])$(id).addEventListener(id==='mission'?'change':'click',closeMenu);
 $('menu').onclick=()=>{const o=$('more').hidden;$('more').hidden=!o;$('menu').setAttribute('aria-expanded',o)};
 $('zin').onclick=()=>zoom(1.3);$('zout').onclick=()=>zoom(1/1.3);$('home').onclick=home;
 $('restart').onclick=()=>start(mission);$('mission').onchange=e=>{const v=e.target.value;start(v);e.target.blur()};
-$('editor').onclick=()=>enterEdit(custom);
-$('ejsonin').onclick=()=>{fileTarget='edit';$('mapfile').value='';$('mapfile').click()};
 $('mapfile').onchange=e=>{if(e.target.files?.length)loadMapFiles(e.target.files,fileTarget)};
-$('ejsonout').onclick=()=>{
- readFields();
- const text=JSON.stringify(dump(),null,2);
- const blob=new Blob([text],{type:'application/json'}),a=document.createElement('a');
- a.href=URL.createObjectURL(blob);a.download=`${ed.name||'map'}.json`;document.body.appendChild(a);a.click();a.remove();
- setTimeout(()=>URL.revokeObjectURL(a.href),1000);
- msg=`已导出“${ed.name}.json”（含敌军坦克类型字段 t 与布阵区）。`;edUI();
-};
 addEventListener('keydown',e=>{
  if(!$('optbox').hidden){if(e.key==='Escape')$('optbox').hidden=true;return}
- if(['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName))return;if(phase==='edit'){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();edUndo()}return}
+ if(['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName))return;if(phase==='edit'){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();EDITOR?.undo()}return}
  if(e.ctrlKey||e.metaKey)return;flushTap();const k=e.key.toLowerCase(),m=MODE_ORDER[+k-1];
  if(m)setMode(m);else if(k==='7'||k==='8')setGroupStyle(k==='7'?'form':'gather');else if(k==='r'&&phase==='deploy')rotateSelectedDeploy();
  else if(k==='w'&&phase==='plan')$('wp').click();

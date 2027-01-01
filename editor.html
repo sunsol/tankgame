@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>/* 独立打开基础样式 */ body{margin:0} [hidden]{display:none!important}</style>
+<link rel="stylesheet" href="styles/main.css?v=24">
+<link rel="stylesheet" href="styles/avatar.css?v=17">
+<link rel="stylesheet" href="styles/tankcard.css?v=17">
+<title>钢铁骑士 地图编辑器</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<!-- 地图编辑器: 复用游戏本体脚本, 另加 src/editor.js。页面结构需与 battle.html 保持一致。 -->
+
+<body>
+<div class="wrap">
+<header><h1 id="title">钢铁骑士</h1><span id="status"></span>
+<div id="infobox"><div id="info" role="status" aria-live="polite" title="点击查看战斗记录"></div></div>
+<button id="logbtn" aria-expanded="false">记录</button>
+<div id="logbox" hidden></div>
+<div id="terrain"></div>
+<button id="menu" aria-expanded="false">菜单</button>
+<div id="more" hidden>
+<div class="row" id="campaign" hidden><button id="newgame">开始战役</button><button id="cont" hidden>继续战役</button></div>
+<div class="row"><select id="mission" aria-label="选择关卡"></select><button id="restart">重新开始</button></div>
+<details><summary>怎么玩</summary>
+<b>地图格式</b>：统一使用 JSON 格式（支持单张地图对象或 <code>maps.json</code> 数组）。把文件拖入窗口即可读取并缓存到浏览器。敌人数据含坦克类型字段 <code>t</code>，未给出或未匹配时默认 <b>丘吉尔III</b>。<br>
+<b>地形</b>：道路 0.5，平地/灌木/桥梁/房屋(<code>n</code>)/总部 1，荒地/沙漠/阵地 2，森林 3；水域/岩山/建筑(<code>h</code>)不可通行。岩山/建筑完全阻挡视线；森林/房屋视野 -3，阵地 -4，总部 -5，按射线累计扣减有效视野距离，不是固定隐藏地形后方若干格。<br>
+<b>命中与击穿</b>：受弹值 <code>V = ⌊⌊可见TS总和/4⌋ × 距离系数(10/6/4/3/2) × 地形系数⌋</code>；基础值按 800/600/400/200 得 100/80/60/40/20；<code>命中率 = (基础值 + 射击能力)/2 × 行动修正</code>（停/转1，慢2/3，常/倒1/2，快0）。目标在灌木中地形系数 0.5，森林/房屋 0.33；总部与阵地同规则；在阵地里不算车体TS，阵地TS=平均TS/2。被射中仅三种结果：未命中 / 未击穿（无事）/ 击穿（当场击毁）。我方被击毁判定车长<b>负伤</b>或<b>阵亡</b>。<br>
+<b>炮塔与车速</b>：固定炮射界 ±33°；旋转炮 360°。车速以 <b>6 = 1 格</b>换算为快速移动格数。<br>
+<b>移动范围</b>：以可达格显示。快=直线满速，常=2/3 距离 90°窄扇形，慢=1/3 距离 210°宽扇形，倒=1/2 距离直线后退；道路耗费 0.5 可延伸约 2 倍且 180° 内弯道视同直线。同阵营依序沿道路行进时自动让位跟进。<br>
+<b>速度衔接</b>：快最多降到慢；常不可倒；慢可切快或倒；停/转/倒不可直接切快。<br>
+<b>胜利</b>：敌军全灭，或我方任一车辆抵达总部（q）格。<br><b>操作</b>：左键拖框选车，右键单击取消选择（布阵时：蓝区内转向，蓝区外撤销上一步），已选车时单击队友所在格设为目的地、双击切换车辆，右键拖动/方向键平移，滚轮缩放，W 途经（Shift+点空地），R 布阵旋转。<br><b>开火</b>：先逐车规划射击目标（未分配不开火，快速移动中不可射击），点“开始开火”后按坦克手反应（ag）从高到低依次开火，同反应值两方交替随机。</details>
+</div>
+<div id="guideBubble" role="status" aria-live="polite" hidden></div>
+</header>
+<div id="board"><canvas id="cv" aria-label="战场地图"></canvas><div id="foecard" hidden></div></div>
+<div id="shotpop" hidden><iframe id="shotpopFrame" scrolling="no" title="我方开火特写" allow="autoplay"></iframe></div>
+<div id="tip" hidden></div>
+<div id="optbox" hidden><div role="dialog" aria-label="选项"><h2>选项</h2><label><input type="checkbox" id="optanim"> 射击特写动画</label><label><input type="checkbox" id="optguide"> 关闭教学指引</label><button id="optclose">确定</button></div></div>
+<aside>
+<div id="bar">
+<div id="modes"></div>
+<div id="tools"><button id="all">全选 (A)</button><button id="zin">放大</button><button id="zout">缩小</button><button id="opts">选项</button><button id="retreat" hidden>撤退</button>
+<button id="box" aria-pressed="false" hidden>框选</button><button id="wp" aria-pressed="false" hidden>途经</button><button id="auto" hidden>参谋代劳</button><button id="home" hidden>回到我方</button></div>
+</div>
+<div id="game" hidden></div>
+<div id="edit" hidden>
+<div class="g4" id="tools2"></div>
+<div class="g4"><button id="eundo">撤销</button><button id="ezin">放大</button><button id="ezout">缩小</button><button id="eerase" aria-pressed="false">橡皮</button></div>
+<p id="hint"></p>
+<div id="palette"></div>
+<div id="foeopt" class="row"><select id="etype" aria-label="敌军车型"></select><button id="eface"></button></div>
+<fieldset><legend>地图</legend>
+<label>名称 <div id="mname" class="textbox"></div></label>
+<div class="row"><label>宽 <input id="mw" type="number" min="10" max="64" inputmode="numeric"></label><label>高 <input id="mh" type="number" min="10" max="64" inputmode="numeric"></label><button id="msize">改尺寸</button></div></fieldset>
+<fieldset><legend>我方编成（点标签删除）</legend>
+<div class="row"><select id="mepick" aria-label="添加我方车型"></select><button id="meadd">添加</button><button id="meclr">清空</button></div>
+<div id="melist"></div>
+</fieldset>
+<div class="row"><button id="esave">保存</button><button id="eplay">保存并试玩</button></div>
+<div class="row"><select id="elist" aria-label="已存地图"></select><button id="edel">删除</button></div>
+<div class="row"><div id="ejsonin" class="btn">导入 JSON</div><div id="ejsonout" class="btn">导出 JSON</div><button id="eexit">退出</button></div>
+<details><summary>粘贴 / 复制 JSON 代码</summary><div id="io" class="textbox" aria-label="地图代码"></div><div class="row"><div id="eexport" class="btn">复制代码</div><div id="eimport" class="btn">导入</div></div></details>
+</div>
+<div id="cards"></div>
+<canvas id="mini" aria-label="小地图"></canvas>
+<button id="go">执行移动</button>
+</aside>
+<div id="mapfile" hidden></div>
+</div>
+<script src="src/crew-data.js?v=3"></script>
+<script src="src/globals.js?v=25"></script>
+<script src="src/sfx.js?v=1"></script>
+<script src="src/audio.js?v=18"></script>
+<script src="src/tanksvg.js?v=18"></script>
+<script src="src/tankcard.js?v=18"></script>
+<script src="src/avatar.js?v=18"></script>
+<script src="src/data.js?v=18"></script>
+<script src="src/grid.js?v=19"></script>
+<script src="src/links.js?v=17"></script>
+<script src="src/mapstore.js?v=1"></script>
+<script src="src/mapstart.js?v=28"></script>
+<script src="src/movement.js?v=18"></script>
+<script src="src/combat.js?v=22"></script>
+<script src="src/dialogue.js?v=17"></script>
+<script src="src/ai.js?v=29"></script>
+<script src="src/turn.js?v=28"></script>
+<script src="src/ui.js?v=23"></script>
+<script src="src/hud.js?v=4"></script>
+<script src="src/render.js?v=23"></script>
+<script src="src/input.js?v=22"></script>
+<script src="src/campaign-data.js?v=18"></script>
+<script src="src/maps.js?v=17"></script>
+<script src="src/campaign.js?v=20"></script>
+<script src="src/campaign-battle.js?v=26"></script>
+<script src="src/snapshot.js?v=1"></script>
+<script src="src/tutorial.js?v=2"></script>
+<script src="src/boot.js?v=19"></script>
+<script src="src/editor.js?v=19"></script>
+</body>
+</html>

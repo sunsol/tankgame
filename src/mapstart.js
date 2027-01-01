@@ -13,7 +13,7 @@ async function loadMapFiles(files,target){
    let cnt=0;
    for(const item of arr){
     const d=checkDef(item);if(!d)continue;
-    if(target==='edit'){openDef(d);last=d.name;lastDef=d;cnt++;break}
+    if(target==='edit'){EDITOR.openDef(d);last=d.name;lastDef=d;cnt++;break}
     all[d.name]=d;last=d.name;lastDef=d;cnt++;
    }
    if(!cnt)errs.push(`${f.name}：未找到有效 JSON 地图`);else loadedCount+=cnt;
@@ -22,7 +22,7 @@ async function loadMapFiles(files,target){
  if(target==='edit'){
   if(last)msg=`已导入“${last}”（${COLS}×${ROWS}，敌军 ${lastDef.enemies.length} 辆，布阵区 ${lastDef.zone.length} 格）。`+(errs.length?errs.join('；'):'');
   else msg=errs.join('；')||'导入失败';
-  edUI();return;
+  EDITOR.ui();return;
  }
  if(last){
   const ok=storeMaps(JSON.parse(JSON.stringify(all)));
@@ -48,7 +48,7 @@ function nearestFree(at){
  return cur;
 }
 function start(m,given){
- gen++;hideGuideTip();leaveEdit();emptyFx();mode='normal';units=[];gone=[];retreating=false;eventLog=[];battleShots=[0,0,0,0,0,0];roster=[];dep={bunkers:0,defense:false,rot:0,next:null,log:[]};hqIdx=-1;const count=[{},{}];
+ gen++;hideGuideTip();EDITOR?.leave();emptyFx();mode='normal';units=[];gone=[];retreating=false;eventLog=[];battleShots=[0,0,0,0,0,0];roster=[];dep={bunkers:0,defense:false,rot:0,next:null,log:[]};hqIdx=-1;const count=[{},{}];
  const add=(t,s,at,face,orders=[])=>{
   const key=s===1?resolveEnemyTank(t):(Object.hasOwn(TANKS,t)?t:'4号D型');
   count[s][key]=(count[s][key]||0)+1;

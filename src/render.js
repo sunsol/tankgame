@@ -183,7 +183,7 @@ function spawnBurst(o){
  }
  fx.push({k:'burst',xy:o.xy,t0:performance.now(),d:Math.round(maxP*1000)+120,parts});
 }
-/* 我方开火特写弹窗: 参数经网址 # 传给 tank_shot.html(双击打开网页时父子页面不能直接互访), 消息回传高度/点击关闭。
+/* 我方开火特写弹窗: 参数经网址 # 传给 shot_popup.html(双击打开网页时父子页面不能直接互访), 消息回传高度/点击关闭。
    弹窗打开期间战场画面整体暂停; 播完或点击关闭后 fire() 才在战场上结算。 */
 let shotPopResolve=null,shotPopTimer=null,shotPopT0=0,shotPopN=0;
 function closeShotPop(){
@@ -205,7 +205,7 @@ function showShotPop(o){
  const pr=new Promise(res=>{shotPopResolve=res});
  shotPopT0=performance.now();pop.hidden=false;$('foecard').hidden=true;
  fr.style.height='';
- fr.src=`tank_shot.html?v=4&n=${++shotPopN}#${encodeURIComponent(JSON.stringify(o))}`;
+ fr.src=`shot_popup.html?v=1&n=${++shotPopN}#${encodeURIComponent(JSON.stringify(o))}`;
  shotPopTimer=setTimeout(closeShotPop,6600); // 自动关闭: 动画时间线 6.2s
  return pr;
 }
@@ -353,7 +353,7 @@ function frame(){
    if(pending&&pending.hp&&visible(pending)){const[px,py]=POS[pending.at],pu=.75+.25*Math.sin(performance.now()/160);g.save();g.strokeStyle=`rgba(255,60,30,${pu})`;g.lineWidth=.13;g.beginPath();g.arc(px,py,.68,0,7);g.stroke();g.restore()} // 当前被射目标加重红圈
    const h=pending??hover,u=h!==null&&unitAt(h);if(u&&u.side&&u.hp&&shot(shooter,u)){g.strokeStyle='#d8200c';g.lineWidth=.07;g.setLineDash([.2,.14]);g.beginPath();g.moveTo(...POS[shooter.at]);g.lineTo(...POS[h]);g.stroke();g.setLineDash([])}
   }
-  if(phase==='edit')drawStroke();
+  if(phase==='edit')EDITOR?.drawStroke();
   if(phase==='deploy'&&hover!==null&&!busy&&!over)drawDeployGhost(hover);
   if(hover!==null&&!busy){g.strokeStyle='#fffbe0';g.lineWidth=.055;g.strokeRect(col(hover)+.03,row(hover)+.03,.94,.94)}
   const now=performance.now();fx=fx.filter(f=>now-f.t0<f.d);

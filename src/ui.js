@@ -89,7 +89,7 @@ function describe(h){
  return`${terLine}${bwTag}`;
 }
 function ui(){
- if(phase==='edit')return edUI();
+ if(phase==='edit')return EDITOR?.ui();
  if(CAMPAIGN&&over)campaignFinish();
  $('retreat').disabled=busy||!!over||phase==='deploy';
  $('title').textContent=mission||'钢铁骑士';

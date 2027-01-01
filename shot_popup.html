@@ -1,0 +1,23 @@
+<meta charset="utf-8">
+<title>射击特写</title>
+<style>
+:root{color-scheme:dark}
+body{background:#04050c;color:#e8eeff}
+main{max-width:760px;margin:0 auto;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+canvas{display:block;width:100%;border:2px solid #24408f;background:#000}
+</style>
+<main><canvas id="cv" aria-label="坦克射击动画"></canvas></main>
+<script src="src/sfx.js?v=1"></script>
+<script src="src/shot-core.js?v=1"></script>
+<script>
+/* 战场页嵌入时从网址 # 读取本次射击参数。台词 text 沿用改动前的表现: 不采用, 由动画自行随机。 */
+if(location.hash.length>1&&window.parent!==window){
+ try{const o=JSON.parse(decodeURIComponent(location.hash.slice(1)));
+  for(const k of['angle','size','result','pos','gun','name','ts','def'])if(o[k]!==undefined)P[k]=o[k];
+  unlock();fire();
+  addEventListener('mousedown',()=>parent.postMessage({tankShot:'close'},'*'));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{const r=cv.getBoundingClientRect();parent.postMessage({tankShot:'size',h:r.bottom+24},'*')}));
+ }catch(e){console.error(e)}
+}
+requestAnimationFrame(frame);
+</script>

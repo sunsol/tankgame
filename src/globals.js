@@ -18,6 +18,7 @@ let eventLog=[]; // 本场战斗事件记录 {turn,html}
 let retreating=false,retreatTurn=0; // 防守关敌军残部撤退状态
 let map,units,turn=1,phase='plan',mission=0,sel=new Set(),mode='normal',groupStyle='form',busy=false,over=null,msg='',gen=0,boxMode=false,wpMode=false,hover=null,pending=null,shooter=null,lastSide=1,vis=new Set(),fx=[],known=[null,null],shakeT0=0,shakeAmp=0,flashT0=0;
 let cam={x:0,y:0,z:24},W=300,H=400,drag=null,pointers=new Map(),pinch=null;
+let EDITOR=null; // 地图编辑器挂接点, 只有 editor.html 会设置
 let fileTarget='game',reachCache={key:'',cells:[]},rangeCache={key:'',vis:[],fire:[]};
 let blockWarnings=[],blockedUnits=new Map();
 let firePlan=new Map(),fireRunning=false; // 开火规划: shooter->target 映射; fireRunning=统一执行中

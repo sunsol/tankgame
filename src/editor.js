@@ -1,5 +1,5 @@
 /* 本文件由原 game.html 按编号分区机械拆出，加载顺序见 battle.html；共享全局作用域，勿单独改名变量。 */
-/* ---------- 地图编辑器 ---------- */
+/* ---------- 地图编辑器(只由 editor.html 加载) ---------- */
 function fillTankSelect(selEl){
  selEl.textContent='';
  for(const nat of NATIONS){
@@ -14,43 +14,8 @@ $('etype').value=DEFAULT_ENEMY_TANK;$('mepick').value='4号D型';
 const TOOLS={point:'点刷',area:'面刷',line:'线刷',zone:'布阵区'};
 const HINT={point:'点或拖动逐格画。再点“点刷”切换 1 格 / 3×3。右键平移。',area:'拖框涂成所选地形。',line:'拖线画道路或水路，交叉自动变桥。',enemy:'点空格放敌军，点已有敌军转 45°，橡皮模式下删除。',zone:'拖框划出我方布阵区。'};
 const ed={tool:'point',terr:'plain',size:0,erase:false,face:2,hist:[],enemies:[],name:'我的地图',place:'',me:['4号D型','4号D型','3号G型','3号突击炮E型']};
-let stroke=null,memMaps={};
-function loadMaps(){try{return{...JSON.parse(localStorage.getItem('shahai-maps')||'{}'),...memMaps}}catch(e){return{...memMaps}}}
-function storeMaps(all){memMaps=all;try{localStorage.setItem('shahai-maps',JSON.stringify(all));return true}catch(e){return false}}
-function fillMissions(){
- const all=loadMaps(),names=Object.keys(all).sort(),sm=$('mission');sm.textContent='';
- const groups=new Map();
- for(const n of names){
-  const m=/^(\d{3})\./.exec(n);const gName=m?`地图 ${m[1]}${all[n]?.place?' · '+all[n].place:''}`:'自定义地图';
-  if(!groups.has(gName))groups.set(gName,[]);groups.get(gName).push(n);
- }
- for(const [gn,list] of groups){
-  const og=document.createElement('optgroup');og.label=gn;
-  for(const n of list)og.appendChild(new Option(n,n));
-  sm.appendChild(og);
- }
- sm.value=mission||'';
- const el=$('elist');el.textContent='';el.add(new Option('打开已存地图…',''));el.add(new Option('新建空白图','+'));for(const n of names)el.add(new Option(n,n));
-}
+let stroke=null;
 const dump=()=>({name:ed.name,place:ed.place||undefined,w:COLS,h:ROWS,cells:map.map(t=>CODE[t]||'p').join(''),links:map.links,enemies:ed.enemies.map(e=>({t:resolveEnemyTank(e.t),at:e.at,face:e.face,orders:e.orders||[]})),zone:[...zone],me:[...ed.me]});
-function checkDef(d){
- const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
- if(!d||!int(d.w,10,64)||!int(d.h,10,64)||typeof d.cells!=='string'||d.cells.length!==d.w*d.h||![...d.cells].every(c=>Object.hasOwn(DECODE,c)))return null;
- const n=d.w*d.h,cell=i=>int(i,0,n-1),name=String(d.name||'导入的地图').replace(/[<>&"']/g,'').slice(0,20)||'地图';
- const enemies=(Array.isArray(d.enemies)?d.enemies:[])
-  .filter(e=>e&&cell(e.at)&&int(e.face,0,7))
-  .map(e=>({t:resolveEnemyTank(e.t??e.type),at:e.at,face:e.face,orders:(Array.isArray(e.orders)?e.orders:[])
-   .filter(o=>o&&[o.x,o.y,o.cx,o.cy].every(Number.isInteger))
-   .map(o=>({x:o.x,y:o.y,cx:o.cx,cy:o.cy,radius:Number.isInteger(o.radius)?o.radius:0,turns:Number.isInteger(o.turns)?o.turns:0}))}));
- const txt=v=>typeof v==='string'?v.replace(/[<>&"']/g,'').trim().slice(0,20):'';
- return{
-  name,place:txt(d.place)||null,w:d.w,h:d.h,cells:d.cells,hq:(cell(d.hq)?d.hq:null),eskill:(Number.isInteger(d.eskill)?Math.max(0,Math.min(100,d.eskill)):null),
-  links:(Array.isArray(d.links)?d.links:[]).filter(l=>Array.isArray(l)&&cell(l[0])&&cell(l[1])).map(l=>[l[0],l[1]]),
-  enemies,
-  zone:(Array.isArray(d.zone)?d.zone:[]).filter(cell),
-  me:normMeList(d.me,name)
- };
-}
 function renderMeList(){
  const box=$('melist');box.textContent='';
  ed.me.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t+' ×';b.title='点击移除';b.onclick=()=>{ed.me.splice(i,1);renderMeList()};box.appendChild(b)});
@@ -64,7 +29,6 @@ function openDef(d){
  ed.me=d.me?.length?[...d.me]:(d.zone.length&&d.enemies.length?defaultMeSquad(d.name):[]);
  ed.name=d.name;ed.place=d.place||'';ed.hist=[];clearCaches();syncUnits();syncFields();cam.z=Math.max(Math.min(W/WW,H/WH),Math.min(20,cam.z));clamp();
 }
-function blank(w,h){return{name:'我的地图',w,h,cells:'p'.repeat(w*h),links:[],enemies:[],zone:[],me:['4号D型','4号D型','3号G型','3号突击炮E型']}}
 function syncFields(){$('mname').textContent=ed.name;$('mw').value=COLS;$('mh').value=ROWS;renderMeList()}
 function syncUnits(){const c={};units=ed.enemies.map(e=>{const key=resolveEnemyTank(e.t);c[key]=(c[key]||0)+1;return mkUnit(key,1,e.at,e.face,c[key])})}
 function enterEdit(name){
@@ -170,7 +134,7 @@ let delArm=null;
 $('edel').onclick=()=>{readFields();const all=loadMaps();if(!all[ed.name]){msg='这张图还没保存过。';return edUI()}
  if(delArm!==ed.name){delArm=ed.name;msg=`再点一次“删除”就删掉“${ed.name}”。`;return edUI()}
  delete all[ed.name];storeMaps(all);delArm=null;fillMissions();msg='已删除存档。';edUI()};
-$('eexit').onclick=()=>start(0);
+$('eexit').onclick=()=>{location.href='battle.html'};
 $('eexport').onclick=()=>{readFields();const t=JSON.stringify(dump());$('io').textContent=t;const sel2=()=>{msg='无法使用剪贴板，请检查浏览器权限。';edUI()};
  try{navigator.clipboard.writeText(t).then(()=>{msg='已复制。';edUI()},sel2)}catch(e){sel2()}};
 $('eimport').onclick=()=>{
@@ -180,4 +144,21 @@ $('eimport').onclick=()=>{
   const d=checkDef(arr[0]);if(!d)throw 0;openDef(d);msg=`已导入“${d.name}”。`;edUI();
  }catch(e){msg='代码不完整或格式不对。';edUI()}
 };
-
+$('ejsonin').onclick=()=>{fileTarget='edit';$('mapfile').value='';$('mapfile').click()};
+$('ejsonout').onclick=()=>{
+ readFields();
+ const text=JSON.stringify(dump(),null,2);
+ const blob=new Blob([text],{type:'application/json'}),a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);a.download=`${ed.name||'map'}.json`;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ msg=`已导出“${ed.name}.json”（含敌军坦克类型字段 t 与布阵区）。`;edUI();
+};
+/* 挂接到游戏本体 */
+EDITOR={
+ stroking:id=>!!stroke&&stroke.id===id,strokeStart,strokeMove,strokeEnd,cancelStroke,drawStroke,
+ ui:edUI,leave:leaveEdit,undo:edUndo,openDef,
+ info:()=>({name:ed.name,w:COLS,h:ROWS,foe:ed.enemies.length,me:ed.me.length,zone:zone.size,msg})
+};
+{const row=document.createElement('div');row.className='row';const b=document.createElement('button');b.id='editor';b.textContent='地图编辑器';
+ b.onclick=()=>{closeMenu();enterEdit(custom)};row.appendChild(b);$('mission').parentElement.after(row)}
+swatches();enterEdit(custom);

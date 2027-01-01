@@ -26,7 +26,6 @@
 <div id="more" hidden>
 <div class="row" id="campaign" hidden><button id="newgame">开始战役</button><button id="cont" hidden>继续战役</button></div>
 <div class="row"><select id="mission" aria-label="选择关卡"></select><button id="restart">重新开始</button></div>
-<div class="row"><button id="randres">随机战果</button><button id="editor">地图编辑器</button></div>
 <details><summary>怎么玩</summary>
 <b>地图格式</b>：统一使用 JSON 格式（支持单张地图对象或 <code>maps.json</code> 数组）。把文件拖入窗口即可读取并缓存到浏览器。敌人数据含坦克类型字段 <code>t</code>，未给出或未匹配时默认 <b>丘吉尔III</b>。<br>
 <b>地形</b>：道路 0.5，平地/灌木/桥梁/房屋(<code>n</code>)/总部 1，荒地/沙漠/阵地 2，森林 3；水域/岩山/建筑(<code>h</code>)不可通行。岩山/建筑完全阻挡视线；森林/房屋视野 -3，阵地 -4，总部 -5，按射线累计扣减有效视野距离，不是固定隐藏地形后方若干格。<br>
@@ -49,24 +48,6 @@
 <button id="box" aria-pressed="false" hidden>框选</button><button id="wp" aria-pressed="false" hidden>途经</button><button id="auto" hidden>参谋代劳</button><button id="home" hidden>回到我方</button></div>
 </div>
 <div id="game" hidden></div>
-<div id="edit" hidden>
-<div class="g4" id="tools2"></div>
-<div class="g4"><button id="eundo">撤销</button><button id="ezin">放大</button><button id="ezout">缩小</button><button id="eerase" aria-pressed="false">橡皮</button></div>
-<p id="hint"></p>
-<div id="palette"></div>
-<div id="foeopt" class="row"><select id="etype" aria-label="敌军车型"></select><button id="eface"></button></div>
-<fieldset><legend>地图</legend>
-<label>名称 <div id="mname" class="textbox"></div></label>
-<div class="row"><label>宽 <input id="mw" type="number" min="10" max="64" inputmode="numeric"></label><label>高 <input id="mh" type="number" min="10" max="64" inputmode="numeric"></label><button id="msize">改尺寸</button></div></fieldset>
-<fieldset><legend>我方编成（点标签删除）</legend>
-<div class="row"><select id="mepick" aria-label="添加我方车型"></select><button id="meadd">添加</button><button id="meclr">清空</button></div>
-<div id="melist"></div>
-</fieldset>
-<div class="row"><button id="esave">保存</button><button id="eplay">保存并试玩</button></div>
-<div class="row"><select id="elist" aria-label="已存地图"></select><button id="edel">删除</button></div>
-<div class="row"><div id="ejsonin" class="btn">导入 JSON</div><div id="ejsonout" class="btn">导出 JSON</div><button id="eexit">退出</button></div>
-<details><summary>粘贴 / 复制 JSON 代码</summary><div id="io" class="textbox" aria-label="地图代码"></div><div class="row"><div id="eexport" class="btn">复制代码</div><div id="eimport" class="btn">导入</div></div></details>
-</div>
 <div id="cards"></div>
 <canvas id="mini" aria-label="小地图"></canvas>
 <button id="go">执行移动</button>
@@ -74,7 +55,7 @@
 <div id="mapfile" hidden></div>
 </div>
 <script src="src/crew-data.js?v=3"></script>
-<script src="src/globals.js?v=24"></script>
+<script src="src/globals.js?v=25"></script>
 <script src="src/sfx.js?v=1"></script>
 <script src="src/audio.js?v=18"></script>
 <script src="src/tanksvg.js?v=18"></script>
@@ -83,23 +64,25 @@
 <script src="src/data.js?v=18"></script>
 <script src="src/grid.js?v=19"></script>
 <script src="src/links.js?v=17"></script>
-<script src="src/mapstart.js?v=27"></script>
+<script src="src/mapstore.js?v=1"></script>
+<script src="src/mapstart.js?v=28"></script>
 <script src="src/movement.js?v=18"></script>
 <script src="src/combat.js?v=22"></script>
 <script src="src/dialogue.js?v=17"></script>
 <script src="src/ai.js?v=29"></script>
 <script src="src/turn.js?v=28"></script>
-<script src="src/ui.js?v=22"></script>
+<script src="src/ui.js?v=23"></script>
 <script src="src/hud.js?v=4"></script>
-<script src="src/render.js?v=22"></script>
-<script src="src/input.js?v=21"></script>
-<script src="src/editor.js?v=18"></script>
+<script src="src/render.js?v=23"></script>
+<script src="src/input.js?v=22"></script>
 <script src="src/campaign-data.js?v=18"></script>
 <script src="src/maps.js?v=17"></script>
 <script src="src/campaign.js?v=20"></script>
-<script src="src/campaign-battle.js?v=25"></script>
+<script src="src/campaign-battle.js?v=26"></script>
 <script src="src/snapshot.js?v=1"></script>
 <script src="src/tutorial.js?v=2"></script>
-<script src="src/boot.js?v=18"></script>
+<script src="src/boot.js?v=19"></script>
+<script src="src/editor-link.js?v=1"></script>
+<script src="src/devtools.js?v=1"></script>
 </body>
 </html>

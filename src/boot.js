@@ -4,10 +4,9 @@
  */
 new ResizeObserver(()=>{if($('board').clientWidth!==W||$('board').clientHeight!==H)resize()}).observe($('board'));addEventListener('resize',resize);
 let saved=null;try{const v=localStorage.getItem('shahai2-mission');const all0=loadMaps();saved=v&&all0[v]?v:(Object.keys(all0).sort()[0]||null)}catch(e){}
-setSize(64,64);resize();swatches();if(CAMPAIGN)startCampaignBattle();else start(saved);frame();
+setSize(64,64);resize();if(CAMPAIGN)startCampaignBattle();else start(saved);frame();
 if(!CAMPAIGN){
  const all=loadMaps();let added=0;
  for(const item of window.CAMPAIGN_MAPS||[]){const d=checkDef(item);if(d&&!all[d.name]){all[d.name]=d;added++}}
  if(added){storeMaps(all);fillMissions();if(!mission){const fn=Object.keys(all).sort()[0];if(fn)start(fn)}msg=`已载入 ${added} 张地图。`;ui()}
 }
-window.__t={ed:()=>({name:ed.name,w:COLS,h:ROWS,foe:ed.enemies.length,me:ed.me.length,zone:zone.size,msg}),tanks:()=>TANK_NAMES.length,shot,auto:act,go,state:()=>({turn,phase,over,busy,me:alive(0).length,foe:alive(1).length,w:COLS,h:ROWS,blocks:blockWarnings.length,firePlan:firePlan.size,fireRunning}),resolveEnemyTank,checkDef,resolveMoves,canShift,moveSpec,los,shotLOS,visionPenalty,predictFriendlyBlocks,checkHQWin,units:()=>units,hq:()=>hqIdx,fireOrder,firePlan:()=>firePlan,orderMove,describe};
