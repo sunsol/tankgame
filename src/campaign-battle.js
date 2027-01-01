@@ -4,6 +4,22 @@ let campaignDone = false;
 
 function seeded(seed){return()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
 
+/* 开发用存档修改页(tools/save-editor.html)的敌方覆盖: 按 sid 改车型/射击/反应/强壮。
+   仅当存档 battle.overrides.enemies 存在时生效; 不改普通战役流程与页面。 */
+function applyBattleOverrides(ov){
+ if(!ov||!ov.enemies)return;
+ const bySid=new Map(units.map(u=>[u.sid,u]));
+ for(const[sid,o]of Object.entries(ov.enemies)){
+  const u=bySid.get(sid);
+  if(!u||u.side!==1||!o)continue;
+  if(o.type&&TANKS[o.type]){u.type=o.type;u.name='敌'+o.type}
+  const setAttr=(key,val)=>{if(val!==undefined&&val!==null&&val!==''&&Number.isFinite(+val))u[key]=Math.max(0,Math.min(100,+val))};
+  setAttr('skill',o.hr);setAttr('ag',o.ag);setAttr('st',o.es); // 存档字段 hr/ag/es -> 战场 skill/ag/st
+  if(u.person){u.person.hr=u.skill;u.person.ag=u.ag;u.person.es=u.st;if(o.name)u.person.name=String(o.name)}
+ }
+ clearCaches();
+}
+
 /* 从 from 出发沿可通行格做 BFS, 返回按步数排序的 [格, 步数] */
 function bfsCells(def, from){
  const{w,h}=def,pass=i=>TER[DECODE[def.cells[i]]].c<99,out=[[from,0]],seen=new Set([from]);
@@ -102,6 +118,7 @@ function startCampaignBattle(){
   const p={name,hr:clamp100(hr+ri(-5,5)),ag:clamp100(ag+ri(-5,5)),es:ri(20,80),td:Math.max(0,Math.min(30,Math.round((st.id-1)/18*15)+ri(-2,2)))};
   Object.assign(u,{skill:p.hr,ag:p.ag,st:p.es,person:p});
  }
+ applyBattleOverrides(b.overrides); // 开发用存档修改页(tools/save-editor.html)写入的敌方覆盖; 普通存档无此字段
  $('mission').hidden=$('restart').hidden=true;
  // 只有输了还能转打本地防守关时才给撤退按钮(与 campaign.js 结算规则一致)
  $('retreat').hidden=!(st.type==='attack'&&st.next.some(id=>{const n=Campaign.stage(id);return n.type==='defense'&&n.place===st.place}));
