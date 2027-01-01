@@ -6,13 +6,13 @@
   const STAGES = window.CAMPAIGN_STAGES;
   const MAX_DEPLOY = 10, MAX_RESERVE = 10, MAX_TOTAL = 40;
   /* 军衔.csv */
-  const RANK_TD = [0, 3, 6, 9, 12, 15, 18, 21, 25, 30];
-  const RANK_POINTS = [0, 1, 2, 3, 4, 4, 5, 5, 6, 6];
+  const RANK_TD = [0, 3, 6, 9, 12, 15, 18, 21, 24, 27];
+  const RANK_POINTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   const NEED_RANK = { '虎I': 6, '虎王': 8 }; // 大校 / 中将
-  /* 评级奖励: team=全队随机属性次数, kill=本场有击破者额外次数; 每次 +1 点 */
+  /* 评级奖励(规范13.5表): team=全队随机属性次数, kill=本场有击破者额外次数; 每次 +1 点 */
   const TIERS = {
-    attack: { perfect: [2, 1], great: [1, 1], mid: [0, 1], win: [0, 0], lose: [0, 0] },
-    defense: { perfect: [1, 1], great: [0, 1], win: [0, 0], lose: [0, 0] }
+    attack: { perfect: [3, 1], great: [2, 1], mid: [1, 1], win: [0, 1], lose: [0, 0] },
+    defense: { perfect: [2, 1], great: [1, 1], mid: [0, 1], win: [0, 0], lose: [0, 0] }
   };
   const TIER_LABEL = { perfect: '完胜', great: '大胜', mid: '中胜', win: '胜利', lose: '失败' };
   const ATTRS = ['hr', 'ag', 'es'];
@@ -58,11 +58,18 @@
     const used = new Set(s.crew.map(p => p.name)), free = window.CREW_NAMES.de.filter(n => !used.has(n));
     return free.length ? pick(free) : '队员' + (s.crew.length + 1);
   }
+  /* 新人属性区间: 按战役.csv 对应关卡行生成(campaign-data 的 nr); 当前关优先, 否则下一关选项里最小的, 再否则按已完成场数推定 */
+  const recruitRanges = s => {
+    const id = s.battle ? s.battle.stage : (s.options && s.options.length ? Math.min(...s.options) : (s.battles || 0) + 1);
+    const st = STAGES[Math.max(1, Math.min(STAGES.length, id || 1)) - 1];
+    return (st && st.nr && st.nr.every(x => x)) ? st.nr : [[35, 45], [35, 45], [35, 50]];
+  };
   function recruit(s) {
     if (s.crew.length >= MAX_TOTAL) return null;
+    const [[hrLo, hrHi], [agLo, agHi], [esLo, esHi]] = recruitRanges(s);
     const p = {
       id: s.crew.length + 1, name: newName(s),
-      hr: randInt(35, 45), ag: randInt(35, 45), es: randInt(35, 50), td: 0,
+      hr: randInt(hrLo, hrHi), ag: randInt(agLo, agHi), es: randInt(esLo, esHi), td: 0,
       status: 'ok', tank: '4号D型', rookie: true
     };
     if (s.battles > 0) p.tank = tankOptions(s, p)[0] || '4号D型';
@@ -137,7 +144,7 @@
     if (r.win) {
       if (!losses && !left) tier = 'perfect';
       else if (losses < 3 && left < 3 && (st.type === 'defense' || r.hq)) tier = 'great'; // 进攻战大胜/中胜须占领总部
-      else if (st.type === 'attack' && losses < 5 && left < 5 && r.hq) tier = 'mid';
+      else if (losses < 5 && left < 5 && (st.type === 'defense' || r.hq)) tier = 'mid'; // 进攻战中胜须占领总部
       else tier = 'win';
     }
     const [team, killBonus] = TIERS[st.type][tier];
@@ -153,7 +160,7 @@
       else {
         const gain = x => { if (x) delta[x[0]] += x[1]; };
         for (let i = 0; i < team + (c.kills ? killBonus : 0); i++) gain(addPoint(p, 1));
-        for (let i = 0; i < c.kills; i++) if (Math.random() < 0.4) gain(addPoint(p, 4));
+        for (let i = 0; i < c.kills; i++) if (Math.random() < 0.5) gain(addPoint(p, 5)); // 规范14.3: 每次击破50%概率+5点随机属性
         if (c.fate === '负伤') p.status = 'wounded';
       }
       cards.push({ person: before, kills: c.kills, delta, fate: c.fate, tank: before.tank });

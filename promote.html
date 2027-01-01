@@ -26,9 +26,9 @@
 
 <script src="src/avatar.js"></script>
 <script src="src/tanksvg.js?v=18"></script>
-<script src="src/campaign-data.js?v=7"></script>
-<script src="src/crew-data.js?v=2"></script>
-<script src="src/campaign.js?v=19"></script>
+<script src="src/campaign-data.js?v=8"></script>
+<script src="src/crew-data.js?v=3"></script>
+<script src="src/campaign.js?v=20"></script>
 <script>
 (function(){
   const SAVE=Campaign.enter('promote');
@@ -55,7 +55,7 @@
     '保罗·豪塞尔','沃尔特·莫德尔','埃里希·曼施坦因','阿尔伯特·凯塞林','约阿希姆·派普'
   ];
 
-  // 军衔阈值对应 src/avatar.js: [0, 3, 6, 9, 12, 15, 18, 21, 25, 30]
+  // 军衔阈值对应 src/avatar.js: [0, 3, 6, 9, 12, 15, 18, 21, 24, 27]
   // 默认涵盖跨着装档位晋升（新兵→少尉、大尉→少校、大校→少将）及同档晋升
   const PAIRS = [
     { fromTd: 1,  toTd: 4 },  // 新兵 → 少尉
@@ -63,10 +63,10 @@
     { fromTd: 19, toTd: 22 }, // 大校 → 少将
     { fromTd: 6,  toTd: 10 }, // 中尉 → 大尉
     { fromTd: 12, toTd: 16 }, // 少校 → 中校
-    { fromTd: 21, toTd: 26 }, // 少将 → 中将
+    { fromTd: 21, toTd: 25 }, // 少将 → 中将
     { fromTd: 3,  toTd: 7 },  // 少尉 → 中尉
     { fromTd: 15, toTd: 19 }, // 中校 → 大校
-    { fromTd: 25, toTd: 30 }  // 中将 → 大将
+    { fromTd: 24, toTd: 28 }  // 中将 → 大将
   ];
 
   const list = document.getElementById('promoteList');

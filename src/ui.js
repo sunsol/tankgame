@@ -120,10 +120,24 @@ function pick(u,add){
  else{if(add){sel.has(u)?sel.delete(u):sel.add(u)}else sel=new Set([u]);if(phase==='plan')ensureValidMode();msg=sel.size>1?`已选中 ${sel.size} 辆车。`:sel.has(u)?`已选中 <b>${u.name}</b>。`:'已取消选择。'}
  ui();
 }
+/* 移动阶段已选车时点我方车: 单击 = 把该格设为目的地, 双击 = 切换到该车。
+   单击要等 DBL_MS 确认不是双击后才下令。 */
+const DBL_MS=280;
+let pendingTap=null;
+function flushTap(){
+ const p=pendingTap;if(!p)return;pendingTap=null;clearTimeout(p.timer);
+ if(phase==='plan'&&!busy&&!over)moveTo(p.h,p.touch,false);
+}
 function tap(h,touch,add){
  if(phase==='deploy'){if(!busy&&!over)deploy(h);return}
- const u=unitAt(h);
- if(u&&u.hp&&!u.side)return pick(u,add);
+ const u=unitAt(h),mate=u&&u.hp&&!u.side;
+ if(pendingTap&&pendingTap.h===h&&mate&&!add){clearTimeout(pendingTap.timer);pendingTap=null;return pick(u,false)}
+ flushTap();
+ if(mate){
+  const list=[...sel].filter(x=>x.hp&&!x.side),onlySelf=list.length===1&&list[0]===u;
+  if(phase!=='plan'||busy||over||add||!list.length||onlySelf)return pick(u,add);
+  pendingTap={h,touch,timer:setTimeout(flushTap,DBL_MS)};return;
+ }
  if(busy||over)return;
  if(phase==='fire'){
   if(fireRunning){msg='开火执行中…';return ui()}
@@ -143,13 +157,19 @@ function tap(h,touch,add){
  }
  if(!alive(0).length)return ui();
  if(u&&u.side&&visible(u)&&mode!=='turn'&&!sel.size){return ui()}
+ moveTo(h,touch,add);
+}
+function moveTo(h,touch,add){
+ const mate=unitAt(h),onMate=mate&&mate.hp&&!mate.side;
  const list=[...sel].filter(x=>x.hp);if(!list.length){msg='先选车。';return ui()}
  if(mode==='turn'){const res=orderTurn(list,h);msg=(res.ok?`${res.ok} 辆车将原地转向。`:shiftReason(list[0].prevMode,'turn'))+blockWarningHTML();if(res.ok)showGuideTip('尽量让坦克车体正面朝向敌人；侧甲和后甲更容易被击穿。固定炮坦克还要靠转动车头调整射界。')}
- else if(mode==='stop'){msg=list.length>1?'当前是“停止”。先选“阵型”或“集中”再点目标。':'当前是“停止”。先选速度再下路线。'}
+ else if(mode==='stop'){msg=(list.length>1?'当前是“停止”。先选“阵型”或“集中”再点目标。':'当前是“停止”。先选速度再下路线。')+(onMate?'（双击可切换到这辆车）':'')}
  else{
   const append=wpMode||add;let targets=[h];
   if(append&&list.length===1&&list[0].order?.targets?.length){const prev=list[0].order.targets;targets=prev.at(-1)!==h?[...prev,h]:[...prev]}
+  passAt=onMate&&list.length===1&&mate!==list[0]?h:null;
   const res=orderMove(list,targets,mode,{straight:append,append});
+  const passed=passAt!==null;passAt=null;
   if(res.squad){
    msg=res.ok?`${res.ok} 辆车保持队形移动（${MODES[res.mode].n}`+(res.maxTurns>1?`，预计 ${res.maxTurns} 回合`:'')+'）。'+squadWarn(res)+blockWarningHTML():res.reason;
    if(res.ok){showGuideTip(guideRouteTip({multi:true}));if(wpMode&&!touch){wpMode=false;setWpBtn()}}
@@ -159,6 +179,7 @@ function tap(h,touch,add){
    if(res.ok){showGuideTip(guideRouteTip({gather:true}));if(wpMode&&!touch){wpMode=false;setWpBtn()}}
   }else if(res.ok){
    msg=`${res.ok} 辆车已下令（${MODES[mode].n}`+(targets.length>1?`，${targets.length} 个途经点`:'')+(res.maxTurns>1?`，预计 ${res.maxTurns} 回合`:'')+(res.merged?'，已合并为圈1':'')+(res.formation?'，保持队形平移':'')+(res.straight?'，走直线不绕路':'')+'）。'+blockWarningHTML();
+   if(passed&&list[0].order?.path?.at(-1).at===h&&!mate.order?.path)msg+=`目的地现在停着 <b>${mate.name}</b>，记得让它移开，否则会碰撞。`;
    showGuideTip(guideRouteTip({via:targets.length>1||append}));if(wpMode&&!touch){wpMode=false;setWpBtn()}
   }else if(res.skipped===list.length)msg=shiftReason(list[0].prevMode,mode);
   else msg='按当前速度与限制范围无法朝该方向前进。';

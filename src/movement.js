@@ -56,9 +56,12 @@ function field(target){
    const w=TER[map[a]].c>=99?4:stepCost(map[a],dir&1);if(c+w<d[n]){d[n]=c+w;(b[c+w]||(b[c+w]=[])).push(n)}}}
  return d;
 }
+/* 玩家点队友所在格当目的地时, 本次规划临时放行这一格(假定队友随后移开) */
+let passAt=null;
 function blockedFor(u,movers){
  const s=new Set();
  for(const o of units){if(o===u)continue;
+  if(o.at===passAt&&o.side===u.side&&o.hp>0)continue;
   if(o.hp<=0||(o.side!==u.side&&teamSees(u.side,o.at))||(o.side===u.side&&!movers.has(o)&&!o.order?.path))s.add(o.at)}
  return s;
 }
@@ -201,7 +204,7 @@ function planViaWaypoints(u,targets,md,fields,blk1,taken1,straight=false){
   const blk=k===1?blk1:blkRest;let rem=spec.budget,turnPath=null,turnVia=[],turnAt=curAt,turnFace=curFace;
   while(wi<targets.length&&rem>0){
     const tgt=targets[wi],f=fields.get(tgt),isFirstSeg=turnPath===null;
-    const okFirst=h=>!(k===1&&isFirstSeg&&taken1.has(h))&&!(k===1&&isFirstSeg&&unitAt(h)&&unitAt(h)!==u&&unitAt(h).side===u.side&&!(unitAt(h).order?.path));
+    const okFirst=h=>!(k===1&&isFirstSeg&&taken1.has(h))&&!(k===1&&isFirstSeg&&h!==passAt&&unitAt(h)&&unitAt(h)!==u&&unitAt(h).side===u.side&&!(unitAt(h).order?.path));
     if(straight){
      const ss=straightSeg(u,md,turnAt,turnFace,tgt,blk,isFirstSeg?spec.budget:rem,isFirstSeg);
      if(ss.path.length>1){

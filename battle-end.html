@@ -46,9 +46,9 @@
 
 <script src="src/avatar.js"></script>
 <script src="src/tanksvg.js?v=18"></script>
-<script src="src/campaign-data.js?v=7"></script>
-<script src="src/crew-data.js?v=2"></script>
-<script src="src/campaign.js?v=19"></script>
+<script src="src/campaign-data.js?v=8"></script>
+<script src="src/crew-data.js?v=3"></script>
+<script src="src/campaign.js?v=20"></script>
 <script>
 (function(){
   const SAVE=Campaign.enter('battle-end'), REP=SAVE&&SAVE.report;
@@ -119,11 +119,11 @@
   else if(preset==='mid'){ allyLost=Math.min(allyTotal,randInt(3,4)); enemyDestroyed=Math.max(0,enemyTotal-randInt(2,4)); }
   else if(preset==='win'){ allyLost=Math.min(allyTotal,randInt(5,6)); enemyDestroyed=Math.max(0,enemyTotal-randInt(5,6)); }
   else if(preset==='lose'){ allyLost=Math.min(allyTotal,randInt(7,9)); enemyDestroyed=Math.min(enemyTotal,randInt(2,5)); }
-  const TIERS={
-    perfect:{label:'完胜',color:'#ffd454',team:mode==='defense'?1:2,kill:1},
-    great:{label:'大胜',color:'#4ade80',team:mode==='defense'?0:1,kill:1},
-    mid:{label:'中胜',color:'#38bdf8',team:0,kill:mode==='defense'?0:1},
-    win:{label:'胜利',color:'#a8c284',team:0,kill:0},
+  const TIERS={ // 奖励次数与 campaign.js TIERS(规范13.5表)一致; 仅未带战报的演示模式使用
+    perfect:{label:'完胜',color:'#ffd454',team:mode==='defense'?2:3,kill:1},
+    great:{label:'大胜',color:'#4ade80',team:mode==='defense'?1:2,kill:1},
+    mid:{label:'中胜',color:'#38bdf8',team:mode==='defense'?0:1,kill:1},
+    win:{label:'胜利',color:'#a8c284',team:0,kill:mode==='defense'?0:1},
     lose:{label:'失败',color:'#f43f5e',team:0,kill:0}
   };
   let tier=TIERS[preset]||TIERS.perfect;

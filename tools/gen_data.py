@@ -12,6 +12,10 @@ def units(cell):
         out += [name] * int(n)
     return out
 
+def rng(cell):
+    m = re.fullmatch(r'(\d+)-(\d+)', (cell or '').strip())
+    return [int(m.group(1)), int(m.group(2))] if m else None
+
 stages = []
 with open(ROOT / 'data/战役.csv', encoding='utf-8-sig', newline='') as f:
     rows = list(csv.reader(f, delimiter='\t'))
@@ -25,11 +29,15 @@ for r in rows[1:]:
         'next': [int(x) for x in re.findall(r'\d+', r[2])],
         'uk': units(r[3]), 'us': units(r[4]),
         'de': [ALIAS.get(x.strip(), x.strip()) for x in r[5].split('、')] if '型号' not in r[5] else None,
+        # 补充新人属性区间 [hr, ag, st]（第19行空缺, 下方沿用前一行）
+        'nr': [rng(r[8]) if len(r) > 8 else None, rng(r[9]) if len(r) > 9 else None, rng(r[10]) if len(r) > 10 else None],
     })
-# 第19行备选型号写的是“随战斗次数而不是战场”: 沿用前一行
+# 第19行备选型号写的是“随战斗次数而不是战场”: 沿用前一行; 新人区间同理
 for i, s in enumerate(stages):
     if s['de'] is None:
         s['de'] = stages[i - 1]['de']
+    if not all(s['nr']):
+        s['nr'] = stages[i - 1]['nr'] if i else [[35, 45], [35, 45], [35, 50]]
 
 maps = json.load(open(ROOT / 'data/maps.json', encoding='utf-8'))
 head = '/* 由 tools/gen_data.py 生成, 请勿手改 */\n'

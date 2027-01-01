@@ -95,7 +95,7 @@ function startCampaignBattle(){
   });
  }
  /* 敌方乘员: hr/ag 按战役表 ±5 浮动(实际参与命中与开火顺序), es/td 随机(td 随关卡递增) */
- const ri=(a,b)=>a+Math.floor(rnd()*(b-a+1)),clamp100=v=>Math.max(1,Math.min(100,v));
+ const ri=(a,b)=>a+Math.floor(rnd()*(b-a+1)),clamp100=v=>Math.max(0,Math.min(100,v)) // 属性范围0-100(规范14.1);
  const[hr,ag]=ENEMY_CREW_STATS[st.id-1],pool=CREW_NAMES.en.slice();
  for(const u of units.filter(u=>u.side)){
   const name=pool.splice(ri(0,pool.length-1),1)[0];

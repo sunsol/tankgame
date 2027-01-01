@@ -102,7 +102,7 @@ function deployFace(at){
 function deployHint(){
  if(dep.bunkers)return`布阵：先在蓝区点选放置阵地（还剩 ${dep.bunkers} 个）。右键撤销。`;
  const u=dep.next;
- if(u&&!units.includes(u))return`布阵：在蓝区点选放置 <b>${u.name}</b>（还剩 ${unplaced().length} 辆）。点名单换人，R 旋转，右键撤销。`;
+ if(u&&!units.includes(u))return`布阵：在蓝区点选放置 <b>${u.name}</b>（还剩 ${unplaced().length} 辆）。点名单换人，蓝区内右键或 R 旋转，蓝区外右键撤销。`;
  return'布放完毕，点“开始战斗”。点已放的车可拿起重放。';
 }
 function deploy(h){
@@ -130,6 +130,6 @@ function deployUndo(){
 }
 function rotateSelectedDeploy(){
  if(phase!=='deploy'||busy||over)return;
- dep.rot=(dep.rot+1)&7;msg=`下一辆车的朝向已顺时针转 ${dep.rot*45}°。`;showGuideTip('布阵时可按 R 调整下一辆坦克的朝向，让它面向预计交战方向。');ui();
+ dep.rot=(dep.rot+1)&7;msg=`下一辆车的朝向已顺时针转 ${dep.rot*45}°。`;showGuideTip('布阵时可按右键或R调整坦克的朝向，让它面向预计交战方向。');ui();
 }
 

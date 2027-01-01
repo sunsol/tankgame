@@ -641,8 +641,8 @@
      ========================================================= */
   let dnas = [];
 
-  /* ===== 军衔由击破数 td 派生(与 zhanyi.txt 一致: 少尉3/中尉6/大尉9/少校12/中校15/大校18/少将21/中将25/大将30) ===== */
-  const TD_THRESHOLDS = [0, 3, 6, 9, 12, 15, 18, 21, 25, 30];
+  /* ===== 军衔由击破数 td 派生(与 zhanyi.txt 一致: 少尉3/中尉6/大尉9/少校12/中校15/大校18/少将21/中将24/大将27) ===== */
+  const TD_THRESHOLDS = [0, 3, 6, 9, 12, 15, 18, 21, 24, 27]; // 与 data/军衔.csv 及 campaign.js RANK_TD 一致
   function rankIdFromTd(td) {
     let id = 0;
     for (let i = 0; i < TD_THRESHOLDS.length; i++) if ((+td || 0) >= TD_THRESHOLDS[i]) id = i;
@@ -703,7 +703,7 @@
       `${small ? '' : `<div class="crew-name" style="font-size:${Math.min(.95, +(5.8 / Math.max(1, [...(person.name || '')].reduce((s, ch) => s + (ch.codePointAt(0) > 255 ? 1 : ch === ' ' ? .3 : .55), 0))).toFixed(2))}em">${person.name || ''}</div>`}</div>` +
       `<div class="crew-attrs">` +
       `<div class="crew-attrrow">${bar('hr', '射击精度', hr, hr)}${bar('ag', '反应速度', ag, ag)}</div>` +
-      `<div class="crew-attrrow">${bar('es', '健壮强度', es, es)}${bar('td', '击破数量', td, td / 30 * 100)}</div>` +
+      `<div class="crew-attrrow">${bar('es', '健壮强度', es, es)}${bar('td', '击破数量', td, td / 27 * 100)}</div>` +
       `</div></div>`;
   }
 

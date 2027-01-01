@@ -32,7 +32,12 @@ cv.addEventListener('pointerup',e=>{
    if(inside.length){sel=new Set(e.shiftKey?[...sel,...inside]:inside);if(phase==='plan')ensureValidMode();clearCaches();if(phase==='fire'){const cc=[...sel].filter(x=>targetsOf(x).length||firePlan.has(x));shooter=cc[0]||shooter;msg=cc.length?`已选中 ${sel.size} 辆（其中 ${cc.length} 辆可开火）：点红圈敌车把目标分配给选中车辆。`:`选中 ${sel.size} 辆，当前没有可开火的车辆。`}else msg=`选中 ${sel.size} 辆。`;boxMode=false;$('box').classList.remove('on');$('box').setAttribute('aria-pressed','false');ui()}}
   return;
  }
- if(e.button===2&&phase!=='edit'){if(!busy){phase==='deploy'?deployUndo():deselect()}return}
+ if(e.button===2&&phase!=='edit'){if(!busy){
+  if(phase==='deploy'){ // 蓝区内且有待放的车: 右键转向; 其他情况撤销上一步
+   const h=cellAt(d.x2,d.y2);
+   if(!over&&!dep.bunkers&&dep.next&&!units.includes(dep.next)&&h!==null&&zone.has(h))rotateSelectedDeploy();else deployUndo();
+  }else{pendingTap&&clearTimeout(pendingTap.timer);pendingTap=null;deselect()}
+ }return}
  if(e.button>0||phase==='edit')return;const h=cellAt(d.x2,d.y2);if(h!==null)tap(h,d.touch,e.shiftKey||e.ctrlKey||e.metaKey);
 });
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15,...xy(e))},{passive:false});
@@ -40,7 +45,7 @@ const miniGo=e=>{const r=mini.getBoundingClientRect();cam.x=(e.clientX-r.left)/r
 mini.addEventListener('pointerdown',e=>{mini.setPointerCapture(e.pointerId);miniGo(e)});mini.addEventListener('pointermove',e=>{if(e.buttons)miniGo(e)});
 
 function deselect(){sel.clear();shooter=null;pending=null;wpMode=false;setWpBtn();clearCaches();msg='已取消选择。';ui()}
-$('go').onclick=go;
+$('go').onclick=()=>{flushTap();go()};
 $('opts').onclick=()=>{$('optanim').checked=shotAnim;$('optguide').checked=!guideEnabled;$('optbox').hidden=false};
 $('optanim').onchange=e=>{shotAnim=e.target.checked;try{localStorage.setItem('tank-opt-shotanim',shotAnim?'1':'0')}catch(_){}};
 $('optguide').onchange=e=>{guideEnabled=!e.target.checked;try{localStorage.setItem('tank-opt-guide-off',e.target.checked?'1':'0')}catch(_){}if(!guideEnabled)hideGuideTip()};
@@ -68,7 +73,7 @@ $('ejsonout').onclick=()=>{
 addEventListener('keydown',e=>{
  if(!$('optbox').hidden){if(e.key==='Escape')$('optbox').hidden=true;return}
  if(['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName))return;if(phase==='edit'){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();edUndo()}return}
- if(e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase(),m=MODE_ORDER[+k-1];
+ if(e.ctrlKey||e.metaKey)return;flushTap();const k=e.key.toLowerCase(),m=MODE_ORDER[+k-1];
  if(m)setMode(m);else if(k==='7'||k==='8')setGroupStyle(k==='7'?'form':'gather');else if(k==='r'&&phase==='deploy')rotateSelectedDeploy();
  else if(k==='w'&&phase==='plan')$('wp').click();
  else if(k==='a')$('all').click();else if(k===' '){e.preventDefault();go()}

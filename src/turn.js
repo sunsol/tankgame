@@ -294,7 +294,7 @@ function go(){
  if(phase==='deploy'){
   if(!deployDone()){msg=deployHint();return ui()}
   if(!alive(1).length){msg='这张地图没有敌军，请先在“地图编辑器”中添加敌军。';return ui()}
-  phase='plan';mode='normal';sel=new Set();clearCaches();ensureValidMode();msg='第 1 回合，下达移动命令。';saveBattle();showGuideTip('战斗开始后，先选中我方坦克，再选择移动方式并点击地图指定目的地。');return ui();
+  phase='plan';mode='normal';sel=new Set();clearCaches();ensureValidMode();msg='第 1 回合，下达移动命令。';saveBattle();showGuideTip('左键先选中我方坦克，再左键确定目的地，双击我方其它坦克切换，右键取消选定。');return ui();
  }
  if(phase==='plan'){saveBattle();execute().then(saveBattle);if(!showGuideOnce('crew-es','坦克手健壮强度越高，坦克被击毁时越有机会负伤生还。'))showGuideTip('确认路线后点击“执行移动”；双方移动结束后，就可以为我方坦克分配射击目标。')}else if(phase==='fire'&&!fireRunning){saveBattle();startFireExec().then(saveBattle);showGuideOnce('crew-ag','坦克手反应速度越高，越容易抢在敌人之前开火、掌握先手。')}
 }
