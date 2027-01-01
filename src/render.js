@@ -244,7 +244,12 @@ function drawHull(S,body,dark){
  const{L,W}=S,tw=W*S.track;
  g.fillStyle=dark;g.fillRect(-L/2,-W/2,L,tw);g.fillRect(-L/2,W/2-tw,L,tw);
  const bw=W-tw*2+.05;g.fillStyle=body;g.fillRect(-L*.45,-bw/2,L*.9,bw);
- if(S.cls==='重坦克'){g.fillStyle=dark;for(const x of[-.37,-.31])g.fillRect(x*L,-bw*.34,.025,bw*.68)} // 发动机舱格栅
+ if(S.cls.endsWith('坦克')){ // 轻/中/重: 炮塔可任意转向, 靠车体分头尾
+  const h=bw/2;
+  g.fillStyle=dark;g.fillRect(L*.24,-h,L*.21,bw); // 深色发动机舱画在移动方向前端(按需求: 看起来以另一端为车头)
+  g.fillStyle=body;for(const x of[.29,.37])g.fillRect(x*L,-h*.7,L*.035,h*1.4); // 散热格栅
+  g.fillStyle=dark;g.fillRect(-L*.45,-h,L*.21,bw); // 无格栅的一端(外观车头)与履带同色
+ }
  if(S.cls==='突击炮'){g.fillStyle=dark;for(const x of[-.38,-.30,-.22])g.fillRect(x*L,-bw*.36,.025,bw*.72)} // 后部空甲板
 }
 /* 炮塔与炮管: 原点已移到炮塔中心并转到炮塔朝向, rec=炮管后坐量 */
