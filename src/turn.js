@@ -276,8 +276,7 @@ function endFire(){
  }
  for(const u of alive(0)){
   if(u.goals?.length&&!u.gather){
-   const gm=canShift(u.prevMode,u.goalMode)?u.goalMode:(canShift(u.prevMode,'normal')?'normal':'slow');
-   const res=orderMove([u],u.goals,gm,{straight:!!u.goalStraight});if(res.ok)n++;else u.goals=[];
+   const res=orderMove([u],u.goals,u.goalMode,{straight:!!u.goalStraight});if(res.ok)n++;else u.goals=[];
   }
  }
  coastFastUnits(alive(0));

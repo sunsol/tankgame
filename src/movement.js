@@ -196,12 +196,10 @@ function straightSeg(u,md,from,fromFace,to,blocked,budgetLimit,allowOvershootSte
  const total=Math.max(spec.budget,cost,1);for(const s of steps)s.t=s.cost/total;
  return{path:steps,reached:steps.at(-1).at===to,cost,face:h,reason};
 }
-function planViaWaypoints(u,targets,md,fields,blk1,taken1,straight=false){
- const spec=moveSpec(u.type,md);if(!spec||!targets.length)return{wps:[],merged:false};
- const blkRest=staticBlockedFor(u),wps=[];
- let curAt=u.at,curFace=u.face,wi=0,merged=false;
- for(let k=1;k<=12&&wi<targets.length;k++){
-  const blk=k===1?blk1:blkRest;let rem=spec.budget,turnPath=null,turnVia=[],turnAt=curAt,turnFace=curFace;
+/* 单回合规划: 以 md 档从 (curAt,curFace) 朝第 wi 个目标走一回合; 走不动返回 null */
+function planTurn(u,md,k,curAt,curFace,wi,targets,fields,blk,taken1,straight){
+ const spec=moveSpec(u.type,md);if(!spec)return null;
+  let rem=spec.budget,merged=false,turnPath=null,turnVia=[],turnAt=curAt,turnFace=curFace;
   while(wi<targets.length&&rem>0){
     const tgt=targets[wi],f=fields.get(tgt),isFirstSeg=turnPath===null;
     const okFirst=h=>!(k===1&&isFirstSeg&&taken1.has(h))&&!(k===1&&isFirstSeg&&h!==passAt&&unitAt(h)&&unitAt(h)!==u&&unitAt(h).side===u.side&&!(unitAt(h).order?.path));
@@ -237,12 +235,46 @@ function planViaWaypoints(u,targets,md,fields,blk1,taken1,straight=false){
     if(k===1&&f[best[0]]>=f[turnAt]&&dist(best[0],tgt)>=dist(turnAt,tgt)-.05)break;
     turnPath=pathOf(p,best[1],spec.budget);turnAt=best[0];turnFace=best[1].key&7;break;
   }
-  if(!turnPath)break;
-  if(turnVia.length&&turnVia.at(-1)===turnAt)turnVia.pop();
-  wps.push({turn:k,at:turnAt,face:turnFace,path:turnPath,mode:md,via:turnVia});
-  curAt=turnAt;curFace=turnFace;
+ if(!turnPath)return null;
+ if(turnVia.length&&turnVia.at(-1)===turnAt)turnVia.pop();
+ return{wp:{turn:k,at:turnAt,face:turnFace,path:turnPath,mode:md,via:turnVia},wi,merged};
+}
+/* 固定档位的多回合路线(多车“集中”按档位逐一试算时使用) */
+function planViaWaypoints(u,targets,md,fields,blk1,taken1,straight=false){
+ if(!moveSpec(u.type,md)||!targets.length)return{wps:[],merged:false};
+ const blkRest=staticBlockedFor(u),wps=[];
+ let curAt=u.at,curFace=u.face,wi=0,merged=false;
+ for(let k=1;k<=12&&wi<targets.length;k++){
+  const r=planTurn(u,md,k,curAt,curFace,wi,targets,fields,k===1?blk1:blkRest,taken1,straight);
+  if(!r)break;
+  wps.push(r.wp);wi=r.wi;merged=merged||r.merged;curAt=r.wp.at;curFace=r.wp.face;
  }
  return{wps,merged};
+}
+/* 单车限速路线: 每回合在不超过 cap 的档位里选, 回合数尽量少, 回合数相同时尽量用低速(束搜索, 非穷举) */
+function planCapped(u,targets,cap,fields,blk1,taken1,straight=false){
+ if(!targets.length)return{wps:[],merged:false};
+ const modes=speedsUpTo(cap),blkRest=staticBlockedFor(u),tier=md=>modes.indexOf(md);
+ const left=s=>{if(s.wi>=targets.length)return 0;let d=fields.get(targets[s.wi])[s.at];for(let i=s.wi+1;i<targets.length;i++)d+=fields.get(targets[i])[targets[i-1]];return d};
+ const slower=(a,b)=>(a.prev==='fast')-(b.prev==='fast')||a.cost-b.cost||a.first-b.first; // 末回合尽量不停在快速
+ const closer=(a,b)=>b.wi-a.wi||left(a)-left(b)||slower(a,b);
+ let states=[{at:u.at,face:u.face,prev:u.prevMode,wi:0,wps:[],merged:false,cost:0,first:0}],best=null;
+ for(let k=1;k<=12&&states.length;k++){
+  const next=new Map();
+  for(const s of states)for(const md of modes){
+   if(!canShift(s.prev,md))continue;
+   const r=planTurn(u,md,k,s.at,s.face,s.wi,targets,fields,k===1?blk1:blkRest,taken1,straight);if(!r)continue;
+   const c={at:r.wp.at,face:r.wp.face,prev:md,wi:r.wi,wps:[...s.wps,r.wp],merged:s.merged||r.merged,cost:s.cost+tier(md),first:k===1?tier(md):s.first};
+   const key=`${c.at},${c.face},${md},${c.wi}`,o=next.get(key);
+   if(!o||slower(c,o)<0)next.set(key,c);
+  }
+  const all=[...next.values()],done=all.filter(c=>c.wi>=targets.length);
+  if(done.length){best=done.sort(slower)[0];break}
+  states=all.sort(closer).slice(0,8);
+  // 走不到终点时: 取离目标最近的方案, 同样近取回合少的
+  if(states.length&&(!best||states[0].wi>best.wi||(states[0].wi===best.wi&&left(states[0])<left(best))))best=states[0];
+ }
+ return best?{wps:best.wps,merged:best.merged}:{wps:[],merged:false};
 }
 /**
  * ---------- 编队移动: 全队执行同一串步伐(刚体平移), 任一时刻相对位置不变, 队内不会互撞 ----------
@@ -480,7 +512,7 @@ function orderMove(list,targets,md,opts={}){
  for(const u of list){u.squad=null;u.gather=null}
  const straight=!!opts.straight; // 途经/Shift下令: 走直线段(不绕道路近路), 框选队形平移同样适用
  const tArr=Array.isArray(targets)?targets:[targets];
- const eligible=list.filter(u=>TANKS[u.type].fast&&canShift(u.prevMode,md));
+ const eligible=list.filter(u=>TANKS[u.type].fast&&canUse(u.prevMode,md)); // md 是最高速度
  const skipped=list.length-eligible.length;
  if(!eligible.length||!tArr.length)return{ok:0,skipped,maxTurns:0,merged:false,formation:false,straight};
  const mset=new Set(eligible),fields=new Map();for(const t of tArr)if(!fields.has(t))fields.set(t,field(t));
@@ -502,9 +534,9 @@ function orderMove(list,targets,md,opts={}){
  let maxTurns=0,anyMerged=false;
  for(const u of eligible){
   const myT=unitTargets.get(u)||tArr;
-  const{wps,merged}=planViaWaypoints(u,myT,md,fields,blockedFor(u,mset),taken,straight);
+  const{wps,merged}=planCapped(u,myT,md,fields,blockedFor(u,mset),taken,straight);
   if(!wps.length){u.order=null;u.goals=[];u.goalStraight=false;taken.add(u.at);continue}
-  taken.add(wps[0].at);u.order={mode:md,path:wps[0].path,plan:wps,targets:[...myT],straight};
+  taken.add(wps[0].at);u.order={mode:wps[0].mode,path:wps[0].path,plan:wps,targets:[...myT],straight};
   u.planned=true;u.goals=wps.length>1?[...myT]:[];u.goalMode=md;u.goalStraight=straight&&u.goals.length>0;
   if(wps.length>maxTurns)maxTurns=wps.length;if(merged)anyMerged=true;
  }

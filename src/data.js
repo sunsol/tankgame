@@ -151,6 +151,9 @@ const SPEED_ALLOW={
 };
 const prevLabel=m=>m==='crash'?'碰撞':MODES[m]?.n||m;
 const canShift=(prev,next)=>!prev||(SPEED_ALLOW[prev]?.includes(next)??true);
+/* 单车所选速度是上限: 快速含常速、慢速; 倒退/停止/转向只有自己 */
+const speedsUpTo=m=>{const l=['slow','normal','fast'],i=l.indexOf(m);return i<0?[m]:l.slice(0,i+1)};
+const canUse=(prev,cap)=>speedsUpTo(cap).some(md=>canShift(prev,md));
 function shiftReason(prev,next){
  if(prev==='crash')return'上回合发生碰撞，本回合只能“停止”。';
  if(prev==='fast'&&!canShift(prev,next))return'上回合“快速”，本回合最多降到“慢速”（不能直接停止/转向/倒退）。';

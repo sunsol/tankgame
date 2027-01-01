@@ -10,7 +10,7 @@ function ensureValidMode(){
   else if(!(groupStyle==='gather'&&SPEED_LADDER.includes(mode)))mode='normal';
   return;
  }
- const okMode=m=>list.some(u=>canShift(u.prevMode,m));
+ const okMode=m=>list.some(u=>canUse(u.prevMode,m));
  if(okMode(mode))return;
  const alt=['normal','slow','stop','rev','turn','fast'].find(okMode);if(alt)mode=alt;
 }
@@ -27,7 +27,7 @@ function setMode(m){
   else{mode=m;pending=null;reachCache.key='';msg=`集中：最高速度设为“${MODES[m].n}”。`}
   return ui();
  }
- if(list.length&&!list.some(u=>canShift(u.prevMode,m))){msg=shiftReason(list[0].prevMode,m);return ui()}
+ if(list.length&&!list.some(u=>canUse(u.prevMode,m))){msg=shiftReason(list[0].prevMode,m);return ui()}
  mode=m;reachCache.key='';
  if(m==='stop'){
   const ok=list.filter(u=>canShift(u.prevMode,'stop')),skip=list.length-ok.length;
@@ -37,7 +37,7 @@ function setMode(m){
  }else if(m==='turn'){msg='点地图一个方向，选中的车原地转向（转向射击不减命中）。'}
  else{
   const extra=m==='fast'?'直线，本回合射击命中为 0。':m==='normal'?'2/3 距离窄扇形，命中减半。':m==='slow'?'1/3 距离宽扇形，命中减 1/3。':'1/2 距离直线后退，命中减半。';
-  msg=`${MODES[m].n}：${extra}`;
+  msg=m==='rev'?`${MODES[m].n}：${extra}`:`最高速度“${MODES[m].n}”：每回合自动选不超过它的档位（本档为${extra.replace(/。$/,'')}）。`;
  }
  pending=null;showGuideTip(guideModeTip(m,list.length>1));ui();
 }
@@ -101,7 +101,7 @@ function ui(){
   const m=b.dataset.m,gs=b.dataset.g;
   if(gs){b.hidden=!multi;b.disabled=busy||!!over||phase!=='plan';b.classList.toggle('on',phase==='plan'&&!['stop','turn'].includes(mode)&&gs===groupStyle);continue}
   if(phase==='deploy'){b.disabled=busy||!!over||m!=='turn';b.title=m==='turn'?'旋转待布放的车 45°（R）':''}
-  else if(phase==='plan'){const speed=multi&&!['stop','turn'].includes(m),locked=speed&&(m==='rev'||m==='fast'||groupStyle==='form'),ok=!locked&&((speed&&!locked)||!list.length||list.some(u=>canShift(u.prevMode,m)));b.disabled=busy||!!over||!ok;b.title=ok?`快捷键 ${MODE_ORDER.indexOf(m)+1}`:locked?(m==='rev'||m==='fast'?`多选时不能用“${MODES[m].n}”`:'阵型移动不能选速度'):speed?`集中时的最高速度（${MODE_ORDER.indexOf(m)+1}）`:shiftReason(list[0].prevMode,m)}
+  else if(phase==='plan'){const speed=multi&&!['stop','turn'].includes(m),locked=speed&&(m==='rev'||m==='fast'||groupStyle==='form'),ok=!locked&&((speed&&!locked)||!list.length||list.some(u=>canUse(u.prevMode,m)));b.disabled=busy||!!over||!ok;b.title=ok?`快捷键 ${MODE_ORDER.indexOf(m)+1}`:locked?(m==='rev'||m==='fast'?`多选时不能用“${MODES[m].n}”`:'阵型移动不能选速度'):speed?`集中时的最高速度（${MODE_ORDER.indexOf(m)+1}）`:shiftReason(list[0].prevMode,m)}
   else{b.disabled=true;b.title=''}
   b.classList.toggle('on',phase==='plan'&&m===mode&&!(multi&&groupStyle==='form'&&m==='normal'));
  }
@@ -178,7 +178,7 @@ function moveTo(h,touch,add){
    msg=(res.ok?`${res.ok} 辆车向目标周围 ${res.size}×${res.size} 集中（最高${MODES[mode].n}；本回合${res.speeds}`+(res.maxTurns>1?`，最远约 ${res.maxTurns} 回合`:'')+'）。':(res.arrived||res.turned||res.outer?'':'本回合没有车能向目标移动。'))+(res.outer?`${res.outer} 辆车因 5×5 内挤不进，停在 7×7 外圈。`:'')+(res.turned?`${res.turned} 辆车先原地转向。`:'')+(res.arrived?`${res.arrived} 辆车已在 ${res.size}×${res.size} 区域内。`:'')+(names?`${names} 按当前最高速度无法朝目标移动。`:'')+(res.skipped?`${res.skipped} 辆车本回合不能使用该速度。`:'')+blockWarningHTML();
    if(res.ok){showGuideTip(guideRouteTip({gather:true}));if(wpMode&&!touch){wpMode=false;setWpBtn()}}
   }else if(res.ok){
-   msg=`${res.ok} 辆车已下令（${MODES[mode].n}`+(targets.length>1?`，${targets.length} 个途经点`:'')+(res.maxTurns>1?`，预计 ${res.maxTurns} 回合`:'')+(res.merged?'，已合并为圈1':'')+(res.formation?'，保持队形平移':'')+(res.straight?'，走直线不绕路':'')+'）。'+blockWarningHTML();
+   msg=`${res.ok} 辆车已下令（${mode==='rev'?MODES.rev.n:`最高${MODES[mode].n}，本回合${MODES[list[0].order.mode].n}`}`+(targets.length>1?`，${targets.length} 个途经点`:'')+(res.maxTurns>1?`，预计 ${res.maxTurns} 回合`:'')+(res.merged?'，已合并为圈1':'')+(res.formation?'，保持队形平移':'')+(res.straight?'，走直线不绕路':'')+'）。'+blockWarningHTML();
    if(passed&&list[0].order?.path?.at(-1).at===h&&!mate.order?.path)msg+=`目的地现在停着 <b>${mate.name}</b>，记得让它移开，否则会碰撞。`;
    showGuideTip(guideRouteTip({via:targets.length>1||append}));if(wpMode&&!touch){wpMode=false;setWpBtn()}
   }else if(res.skipped===list.length)msg=shiftReason(list[0].prevMode,mode);

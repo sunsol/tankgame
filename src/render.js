@@ -81,9 +81,9 @@ function drawUnitRangeCells(u,face){
  for(const h of rangeCache.fire){const c=col(h),r=row(h);g.fillRect(c+.02,r+.02,.96,.96);g.strokeRect(c+.02,r+.02,.96,.96)}
 }
 function drawMoveRange(u,md){
- if(!canShift(u.prevMode,md))return;
+ const mds=speedsUpTo(md).filter(m=>canShift(u.prevMode,m));if(!mds.length)return;
  const key=`${gen}|${turn}|${u.at}|${u.face}|${md}|${units.map(o=>o.at+':'+o.hp).join(',')}`;
- if(reachCache.key!==key){const p=reach(u,md,blockedFor(u,new Set([u])));reachCache={key,cells:[...p.ends.keys()].filter(h=>h!==u.at)}}
+ if(reachCache.key!==key){const blk=blockedFor(u,new Set([u]));reachCache={key,cells:[...new Set(mds.flatMap(m=>[...reach(u,m,blk).ends.keys()]))].filter(h=>h!==u.at)}}
  const colHex=MODES[md].col;
  g.fillStyle=colHex+'44';g.strokeStyle=colHex+'cc';g.lineWidth=.055;
  for(const h of reachCache.cells){const c=col(h),r=row(h);g.fillRect(c+.1,r+.1,.8,.8);g.strokeRect(c+.1,r+.1,.8,.8)}
@@ -133,7 +133,7 @@ function drawOrderBadge(u){
 }
 function drawPlannedOrder(u){
  const o=u.order;if(!o)return;
- const on=sel.has(u),c=MODES[o.mode].col;
+ const on=sel.has(u);
  const tri=(pts,f)=>{g.fillStyle=f;g.beginPath();pts.forEach((p,k)=>g[k?'lineTo':'moveTo'](...p));g.fill()};
  g.save();
  if(o.path){
@@ -141,21 +141,23 @@ function drawPlannedOrder(u){
   for(let wi=0;wi<wps.length;wi++){
    const wp=wps[wi],isFirst=wi===0;
    g.globalAlpha=on?(isFirst?1:.72):(isFirst?.55:.35);
-   g.strokeStyle=c;g.lineWidth=on?(isFirst?.1:.07):(isFirst?.07:.05);
+   const mc=MODES[wp.mode||o.mode].col,w=on?(isFirst?.1:.07):(isFirst?.07:.05); // 各回合按实际档位上色
    g.setLineDash(isFirst?[.22,.14]:[.14,.14]);
-   g.beginPath();wp.path.forEach((s,i)=>g[i?'lineTo':'moveTo'](...POS[s.at]));g.stroke();
+   g.beginPath();wp.path.forEach((s,i)=>g[i?'lineTo':'moveTo'](...POS[s.at]));
+   if(on){g.strokeStyle='#fffbe0';g.lineWidth=w+.07;g.stroke()} // 选中: 浅色描边
+   g.strokeStyle=mc;g.lineWidth=w;g.stroke();
    g.setLineDash([]);
    if(wp.via?.length){
     for(const vh of wp.via){
-     const[vx,vy]=POS[vh];g.fillStyle='#fffbe0';g.strokeStyle=c;g.lineWidth=.05;
+     const[vx,vy]=POS[vh];g.fillStyle='#fffbe0';g.strokeStyle=mc;g.lineWidth=.05;
      g.beginPath();g.moveTo(vx,vy-.18);g.lineTo(vx+.18,vy);g.lineTo(vx,vy+.18);g.lineTo(vx-.18,vy);g.closePath();g.fill();g.stroke();
     }
    }
    const[wx,wy]=POS[wp.at],a=wp.face*Math.PI/4;
-   g.save();g.translate(wx,wy);g.rotate(a);tri([[.44,0],[.22,-.15],[.22,.15]],c);g.restore();
+   g.save();g.translate(wx,wy);g.rotate(a);tri([[.44,0],[.22,-.15],[.22,.15]],mc);g.restore();
    const r=Math.max(.24,Math.min(.32,9/cam.z));
-   g.fillStyle=isFirst?c:'#2c2e22';g.beginPath();g.arc(wx,wy,r,0,7);g.fill();
-   g.strokeStyle=isFirst?'#fffbe0':c;g.lineWidth=isFirst?.05:.055;g.stroke();
+   g.fillStyle=isFirst?mc:'#2c2e22';g.beginPath();g.arc(wx,wy,r,0,7);g.fill();
+   g.strokeStyle=isFirst?'#fffbe0':mc;g.lineWidth=isFirst?.05:.055;g.stroke();
    g.save();g.translate(wx,wy);g.scale(1/cam.z,1/cam.z);
    g.fillStyle='#fffbe0';g.font=`800 ${Math.max(10,Math.round(r*cam.z*1.2))}px sans-serif`;
    g.textAlign='center';g.textBaseline='middle';g.fillText(String(wp.turn),0,.5);
@@ -164,6 +166,7 @@ function drawPlannedOrder(u){
  }else if(o.mode==='turn'){
   g.globalAlpha=on?1:.65;const[x,y]=POS[u.at],a=o.face*Math.PI/4;
   g.save();g.translate(x,y);g.rotate(a);
+  if(on){g.strokeStyle='#fffbe0';g.lineWidth=.14;g.beginPath();g.moveTo(.15,0);g.lineTo(.62,0);g.stroke();g.lineWidth=.07;g.beginPath();g.moveTo(.82,0);g.lineTo(.48,-.22);g.lineTo(.48,.22);g.closePath();g.stroke()} // 选中: 浅色描边
   g.strokeStyle='#ffd45c';g.lineWidth=.07;g.beginPath();g.moveTo(.15,0);g.lineTo(.62,0);g.stroke();
   tri([[.82,0],[.48,-.22],[.48,.22]],'#ffd45c');
   g.restore();
@@ -340,7 +343,7 @@ function frame(){
     g.save();g.translate(x,y);g.rotate(a);g.strokeStyle='#ffd45c';g.lineWidth=.07;g.beginPath();g.moveTo(.15,0);g.lineTo(.66,0);g.stroke();tri([[.86,0],[.5,-.22],[.5,.22]],'#ffd45c');g.restore();
    }
   }
-  if(phase==='plan'&&!busy)for(const u of alive(0))drawPlannedOrder(u);
+  if(phase==='plan'&&!busy)for(const u of [...alive(0)].sort((a,b)=>sel.has(a)-sel.has(b)))drawPlannedOrder(u); // 选中的最后画, 压在最上层
   if(phase==='plan'&&!busy)drawBlockWarnings();
   fireGray=phase==='fire'?new Set(units.filter(u=>!u.side&&u.hp&&!firePlan.has(u)&&!targetsOf(u).length)):new Set(); // 只给我方染灰, 敌车保持原色
   for(const u of units)if(!u.hp&&(clear||vis.has(u.at)))tank(u);
